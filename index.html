@@ -380,7 +380,8 @@ const EXTRA = [ { type: 'subdaily', pct: 35 }, { type: 'test' } ];
 
 /* Tempi (secondi) */
 const T = {
-  prep: 5,                 // "Preparati" prima di ogni fase di lavoro
+  prep: 5,                 // "Preparati" iniziale, solo se la seduta parte subito con un sollevamento (o nel test)
+  prepWindow: 5,           // ultimi secondi di recupero / cambio mano / mobilità prima di sollevare: schermo giallo e bip ogni secondo
   switchHand: 10,          // cambio mano
   mobility: 180,           // mobilità iniziale (saltabile)
   warmup: { steps: [50, 60, 70, 80], hold: 5, rest: 60 },   // % del carico di lavoro della seduta
@@ -459,9 +460,8 @@ function blockSVG(pct, color) {
 
 /* ---------- costruzione degli step ---------- */
 // Uno step: { kind, dur, hand, load, section, setLabel, set, sets, rep, reps, pctLabel, seriesId, endSet, label, note }
-function block(steps, o) {          // preparati + ripetizioni di una mano
+function block(steps, o) {          // ripetizioni di una mano
   const base = { hand: o.hand, load: o.load, section: o.section, setLabel: o.setLabel, set: o.set, sets: o.sets, reps: o.reps, pctLabel: o.pctLabel, seriesId: o.seriesId };
-  steps.push(Object.assign({}, base, { kind: 'prep', dur: T.prep, rep: 1 }));
   for (let r = 1; r <= o.reps; r++) {
     const up = Object.assign({}, base, { kind: 'up', dur: o.up, rep: r });
     if (r === o.reps && o.endSet) up.endSet = o.endSet;
@@ -515,13 +515,14 @@ function buildSteps(s, withWarmup) {
     }
   } else if (s.type === 'subdaily') {
     const c = T.subdaily, n = Math.floor(c.total / (c.up + c.down)) || 1;
-    steps.push({ kind: 'prep', dur: T.prep, hand: 'L', load: L, section: sec, setLabel: 'Tenuta', set: 1, sets: n, pctLabel: pl });
     for (let i = 1; i <= n; i++) {
       const h = i % 2 ? 'L' : 'R';
       steps.push({ kind: 'up', dur: c.up, hand: h, load: L, section: sec, setLabel: 'Tenuta', set: i, sets: n, pctLabel: pl, endSet: i });
       if (i < n) rest(steps, c.down, sec, 'PAUSA');
     }
   }
+  // se la seduta inizia subito con un sollevamento, serve un "Preparati" iniziale
+  if (steps[0] && steps[0].kind === 'up') steps.unshift(Object.assign({}, steps[0], { kind: 'prep', dur: T.prep, endSet: null }));
   return steps;
 }
 const totalDur = steps => steps.reduce((a, s) => a + s.dur, 0);
@@ -716,6 +717,9 @@ function enterStep(silent) {
   if (!silent && st && SND[st.kind]) SND[st.kind]();
   render();
 }
+// recupero / cambio mano / mobilità seguiti da un sollevamento: gli ultimi secondi diventano "Preparati"
+const prepEligible = i => { const st = R.steps[i], nx = R.steps[i + 1]; return !!st && ['rest', 'switch', 'mob'].includes(st.kind) && !!nx && nx.kind === 'up'; };
+function inPrepWindow() { return prepEligible(R.i) && Math.ceil(R.steps[R.i].dur - elapsedMs() / 1000 - 1e-6) <= T.prepWindow; }
 function tick() {
   if (R.ended || R.paused) return;
   const now = Date.now();
@@ -728,7 +732,9 @@ function tick() {
   if (R.i >= R.steps.length) return finishRun(true);
   if (moved) enterStep();
   const st = R.steps[R.i], c = Math.ceil(st.dur - (now - R.start) / 1000);
-  if (st.dur >= 5 && c >= 1 && c <= 3 && c !== R.lastTick) { R.lastTick = c; SND.tick(); }
+  if (prepEligible(R.i)) {
+    if (c >= 1 && c <= T.prepWindow && c !== R.lastTick) { R.lastTick = c; c === T.prepWindow ? SND.prep() : SND.tick(); }
+  } else if (st.dur >= 5 && c >= 1 && c <= 3 && c !== R.lastTick) { R.lastTick = c; SND.tick(); }
   render();
 }
 function finishRun(complete) {
@@ -748,7 +754,16 @@ function gotoStep(i) {
   R.start = Date.now(); if (R.paused) R.pausedAt = R.start;
   enterStep();
 }
-$('#bSkip').addEventListener('click', () => { if (R.ended) return; ensureAudio(); leaveStep(R.steps[R.i]); gotoStep(R.i + 1); });
+$('#bSkip').addEventListener('click', () => {
+  if (R.ended) return; ensureAudio();
+  const st = R.steps[R.i];
+  // saltando un recupero prima di un sollevamento si va ai suoi ultimi secondi di "Preparati", non direttamente al lavoro
+  if (prepEligible(R.i) && st.dur - elapsedMs() / 1000 > T.prepWindow + 0.05) {
+    R.start = (R.paused ? R.pausedAt : Date.now()) - (st.dur - T.prepWindow) * 1000;
+    R.lastTick = null; tick(); render(); return;
+  }
+  leaveStep(st); gotoStep(R.i + 1);
+});
 $('#bPrev').addEventListener('click', () => {
   if (R.ended) return; ensureAudio();
   const target = R.i > 0 ? R.i - 1 : 0;
@@ -802,26 +817,28 @@ function fitText(el) {            // riduce il carattere finché il testo entra 
 function render() {
   const st = R.steps[R.i]; if (!st) return;
   const run = $('#run');
-  const cls = `screen active ph-${st.kind}${R.paused ? ' paused' : ''}`;
+  const win = inPrepWindow();                          // ultimi secondi prima di sollevare
+  const cls = `screen active ph-${win ? 'prep' : st.kind}${R.paused ? ' paused' : ''}`;
   if (run.className !== cls) run.className = cls;
   const remain = Math.max(0, st.dur - elapsedMs() / 1000);
   const isWork = st.kind === 'up' || st.kind === 'down' || st.kind === 'prep';
   const nw = isWork ? st : nextWork(R.i);
   const refLoad = isWork ? st.load : prevWorkLoad(R.i);   // peso attualmente montato
   setText('#rSec', esc(st.section || ''));
-  if (setText('#rPhase', labelOf(st))) fitText($('#rPhase'));
+  if (setText('#rPhase', win ? 'PREPARATI' : labelOf(st))) fitText($('#rPhase'));
   // mano
-  if (isWork && st.hand) { setText('#rHand', 'MANO ' + HAND[st.hand]); $('#rHand').classList.remove('small'); }
+  if (win) { setText('#rHand', 'MANO ' + HAND[nw.hand]); $('#rHand').classList.remove('small'); }
+  else if (isWork && st.hand) { setText('#rHand', 'MANO ' + HAND[st.hand]); $('#rHand').classList.remove('small'); }
   else if (nw && nw.hand) { setText('#rHand', '→ prossima: ' + HAND[nw.hand]); $('#rHand').classList.add('small'); }
   else { setText('#rHand', st.note ? esc(st.note) : ''); $('#rHand').classList.add('small'); }
   // carico
   const ld = isWork ? st.load : nw ? nw.load : null;
   if (ld != null) {
     const chg = !isWork && refLoad != null && ld !== refLoad;
-    setText('#rLoad', (isWork ? '' : '<span class="pre">prossimo carico </span>') + kg(ld) + (chg ? ' <span class="warn pre">CAMBIA PESO</span>' : ''));
+    setText('#rLoad', (isWork || win ? '' : '<span class="pre">prossimo carico </span>') + kg(ld) + (chg ? ' <span class="warn pre">CAMBIA PESO</span>' : ''));
     const d = discs(ld); setText('#rDisc', d != null ? `Dischi da aggiungere: ${kg(d)}` : '');
   } else { setText('#rLoad', ''); setText('#rDisc', ''); }
-  setText('#rInfo', isWork ? infoOf(st) : (st.kind === 'mob' ? '' : (nw ? '→ ' + infoOf(nw) : '')));
+  setText('#rInfo', isWork || win ? infoOf(nw) : (st.kind === 'mob' ? '' : (nw ? '→ ' + infoOf(nw) : '')));
   // countdown
   setText('#rCount', count(remain));
   $('#rBar').style.width = (100 * (1 - remain / st.dur)).toFixed(1) + '%';
@@ -1128,7 +1145,7 @@ renderHome();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
-window.__block20 = { R, S: () => S, H: () => H, buildSteps, PLAN, T };
+window.__block20 = { R, SND, S: () => S, H: () => H, buildSteps, PLAN, T };
 </script>
 </body>
 </html>

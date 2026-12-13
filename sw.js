@@ -1,6 +1,6 @@
 // Service worker: rende l'app utilizzabile offline.
 // Cambia CACHE quando aggiorni i file per forzare il refresh.
-const CACHE = 'block20-v2';
+const CACHE = 'block20-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
