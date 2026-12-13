@@ -161,6 +161,14 @@ nav.tabs button.on{color:var(--text);background:var(--card2)}
 #run.ph-prep .rnext{background:rgba(0,0,0,.12)}
 .rnext b{font-weight:900}
 .warn{color:#fff;background:#111;border-radius:6px;padding:0 6px;font-weight:900}
+.rko{flex:none;margin-top:1vh}
+.rkol{font-size:min(3.8vw,2vh);font-weight:800;opacity:.9;margin-bottom:.5vh;text-align:center}
+.rkob{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rkob button{min-height:max(54px,7vh);font-size:min(4.4vw,2.4vh);background:rgba(0,0,0,.3);color:#fff;border:3px solid rgba(255,255,255,.55)}
+.rkob button.ko{background:#111;border-color:#ff5a5a;color:#ff8a8a}
+.kogrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}
+.kogrid button{min-height:52px;font-size:15px;padding:0 6px}
+.kogrid button.ko{background:var(--bad);color:#fff}
 .rfail{min-height:max(64px,9vh);font-size:min(5.4vw,3vh);background:#111;color:#fff;margin-top:1vh;border:3px solid #fff;flex:none;width:100%}
 .rctrl{display:grid;grid-template-columns:1fr 1.35fr 1fr 1fr;gap:8px;margin-top:1vh;flex:none}
 .rctrl button{min-height:max(60px,9vh);background:rgba(0,0,0,.34);color:#fff;font-size:min(4.2vw,2.3vh);padding:0 4px;line-height:1.1}
@@ -294,6 +302,7 @@ nav.tabs button.on{color:var(--text);background:var(--card2)}
   <div class="rbar"><i id="rBar"></i></div>
   <div class="rnext" id="rNext"></div>
   <button class="rfail hidden" id="bFail">NON CHIUDO PIÙ – FINE SERIE</button>
+  <div class="rko hidden" id="rKo"><div class="rkol" id="rKoL"></div><div class="rkob"><button data-h="L">SX completata</button><button data-h="R">DX completata</button></div></div>
   <div class="rctrl">
     <button id="bPrev"><span class="ic">⏮</span>Indietro</button>
     <button id="bPause"><span class="ic">⏸</span>Pausa</button>
@@ -385,7 +394,8 @@ const T = {
   switchHand: 10,          // cambio mano
   mobility: 180,           // mobilità iniziale (saltabile)
   warmup: { steps: [50, 60, 70, 80], hold: 5, rest: 60 },   // % del carico di lavoro della seduta
-  maxhang:   { hold: 10, rest: 120 },
+  maxhang:   { hold: 10, restPerHand: 180 },   // 3′ per mano tra una sua tenuta e la successiva (recupero a schermo = 180 − cambio mano − tenuta dell'altra mano)
+  restBeep:  { at: 10, minRest: 60 },          // bip a 10 s dalla fine nei recuperi più lunghi di 60 s
   hanglift:  { up: 3, down: 3, rest: 150, warmup: [[50, 6], [60, 5], [70, 3], [75, 3]], warmupRest: 60 },
   anaerobic: { up: 7, down: 3, rest: 150 },
   repeaters: { up: 10, down: 6, rest: 240 },
@@ -395,7 +405,7 @@ const T = {
 /* ===================================================================== */
 
 const TYPES = {
-  maxhang:   { name: 'Max hang',            color: '#ff6a2b', params: s => `${s.sets} serie × ${T.maxhang.hold}″ per mano · rec. ${dur(T.maxhang.rest)}` },
+  maxhang:   { name: 'Max hang',            color: '#ff6a2b', params: s => `${s.sets} serie × ${T.maxhang.hold}″ per mano · rec. ${dur(T.maxhang.restPerHand)} per mano` },
   hanglift:  { name: 'Hang lifting',        color: '#f59e0b', params: s => `${s.sets} serie × ${s.reps} rip (${T.hanglift.up}″ su / ${T.hanglift.down}″ giù) · + risc. specifico` },
   anaerobic: { name: 'Anaerobic capacity',  color: '#ef4444', params: s => `${s.sets} serie × ${s.reps} rip (${T.anaerobic.up}″ su / ${T.anaerobic.down}″ giù)` },
   repeaters: { name: 'Repeaters 10/6',      color: '#e11d48', params: s => `${s.sets} serie per mano · fino al cedimento (max ${s.reps} rip, ${T.repeaters.up}″/${T.repeaters.down}″)` },
@@ -491,7 +501,7 @@ function buildSteps(s, withWarmup) {
   if (s.type === 'maxhang') {
     for (let k = 1; k <= s.sets; k++) {
       pair(steps, { load: L, up: s.hold || T.maxhang.hold, down: 0, reps: 1, section: sec, setLabel: 'Serie', set: k, sets: s.sets, pctLabel: pl, endSet: k });
-      if (k < s.sets) rest(steps, T.maxhang.rest, sec);
+      if (k < s.sets) rest(steps, T.maxhang.restPerHand - T.switchHand - (s.hold || T.maxhang.hold), sec);
     }
   } else if (s.type === 'hanglift' || s.type === 'anaerobic') {
     const c = T[s.type];
@@ -556,6 +566,7 @@ const SND = {
   switch: () => { tone(660, 0.14); tone(990, 0.2, 0.18); vib([80, 60, 80, 60, 80]); },
   mob:    () => { tone(600, 0.2); vib(100); },
   tick:   () => { tone(1050, 0.09, 0, 0.26); vib(40); },
+  warn:   () => { tone(760, 0.12); tone(760, 0.12, 0.18); vib([120, 80, 120]); },
   end:    () => { tone(660, 0.18); tone(880, 0.18, 0.22); tone(1175, 0.45, 0.44); vib([200, 100, 200, 100, 400]); },
 };
 let wl = null;
@@ -696,7 +707,7 @@ function startSession(s) {
 const R = { steps: [], i: 0, start: 0, paused: false, pausedAt: 0, timer: null, ctx: null, onDone: null, ended: true, lastTick: null, doneSets: new Set(), reps: {} };
 function runSteps(steps, ctx, onDone) {
   clearInterval(R.timer);
-  Object.assign(R, { steps, i: 0, ctx, onDone, paused: false, ended: false, lastTick: null, doneSets: new Set(), reps: {} });
+  Object.assign(R, { steps, i: 0, ctx, onDone, paused: false, ended: false, lastTick: null, doneSets: new Set(), reps: {}, fails: {} });
   lastRender = {};
   R.start = Date.now();
   $('#rName').textContent = ctx.title;
@@ -732,6 +743,7 @@ function tick() {
   if (R.i >= R.steps.length) return finishRun(true);
   if (moved) enterStep();
   const st = R.steps[R.i], c = Math.ceil(st.dur - (now - R.start) / 1000);
+  if (st.kind === 'rest' && st.dur > T.restBeep.minRest && c === T.restBeep.at && c !== R.lastTick) { R.lastTick = c; SND.warn(); }
   if (prepEligible(R.i)) {
     if (c >= 1 && c <= T.prepWindow && c !== R.lastTick) { R.lastTick = c; c === T.prepWindow ? SND.prep() : SND.tick(); }
   } else if (st.dur >= 5 && c >= 1 && c <= 3 && c !== R.lastTick) { R.lastTick = c; SND.tick(); }
@@ -858,12 +870,31 @@ function render() {
   } else nt = 'Ultimo step della seduta';
   setText('#rNext', nt);
   $('#bFail').classList.toggle('hidden', !st.seriesId);
+  const ks = koSet(R.i);
+  $('#rKo').classList.toggle('hidden', !ks);
+  if (ks) {
+    setText('#rKoL', `Serie ${ks}/${R.steps[R.i - 1].sets}: tocca se non l'hai completata`);
+    $$('#rKo button').forEach(b => { const f = R.fails[ks] && R.fails[ks][b.dataset.h]; b.classList.toggle('ko', !!f); b.textContent = `${HAND_S[b.dataset.h]} ${f ? '✗ NON completata' : 'completata'}`; });
+  }
   setText('#bPause', R.paused ? '<span class="ic">▶</span>Riprendi' : '<span class="ic">⏸</span>Pausa');
   $('#bPrev').disabled = R.i === 0;
 }
 
 /* ---------- fine seduta + storico ---------- */
 let sumRecId = null;
+const KO_TYPES = ['maxhang', 'hanglift', 'anaerobic'];
+// numero della serie appena finita, se lo step i è il recupero subito dopo una serie di lavoro
+function koSet(i) {
+  const st = R.steps[i], pv = R.steps[i - 1];
+  return R.ctx && R.ctx.s && KO_TYPES.includes(R.ctx.s.type) && st && st.kind === 'rest' && pv && pv.endSet ? pv.endSet : null;
+}
+$('#rKo').addEventListener('click', e => {
+  const b = e.target.closest('button'); const k = koSet(R.i); if (!b || !k) return;
+  R.fails[k] = R.fails[k] || {}; R.fails[k][b.dataset.h] = !R.fails[k][b.dataset.h];
+  render();
+});
+function failList(r) { return Object.keys(r.failed || {}).map(Number).sort((a, b) => a - b).flatMap(k => ['L', 'R'].filter(h => r.failed[k][h]).map(h => `S${k} ${HAND_S[h]}`)); }
+function recountSets(r) { r.setsDone = Math.max(0, (r.setsReached ?? r.setsDone) - Object.values(r.failed || {}).filter(f => f.L || f.R).length); }
 function endSession(ctx, complete) {
   const s = ctx.s;
   const setsTotal = new Set(R.steps.filter(x => x.endSet).map(x => x.endSet)).size;
@@ -872,6 +903,11 @@ function endSession(ctx, complete) {
     week: ctx.week, pct: s.pct, load: ctx.load, max: ctx.max, setsDone: R.doneSets.size, setsTotal,
     completed: complete, durationSec: Math.round((Date.now() - ctx.t0) / 1000), notes: '',
   };
+  if (KO_TYPES.includes(s.type)) {
+    rec.setsReached = R.doneSets.size;
+    rec.failed = {}; for (const k in R.fails) if (R.fails[k].L || R.fails[k].R) rec.failed[k] = { L: !!R.fails[k].L, R: !!R.fails[k].R };
+    recountSets(rec);
+  }
   if (s.type === 'repeaters') {
     rec.reps = { L: [], R: [] };
     for (let k = 1; k <= s.sets; k++) { rec.reps.L.push(R.reps['L' + k] ?? null); rec.reps.R.push(R.reps['R' + k] ?? null); }
@@ -893,6 +929,7 @@ function recHTML(r, withDel) {
     h += `<div class="hname">${esc(r.name)}<span class="badge ${r.completed ? 'ok' : 'ko'}">${r.completed ? 'COMPLETA' : 'INTERROTTA'}</span></div>
       <div class="hline">Carico: <b>${kg(r.load)}</b>${r.pct ? ` (${r.pct}% di ${kg(r.max)})` : ''}</div>
       <div class="hline">Serie completate: <b>${r.setsDone}/${r.setsTotal}</b> · durata ${clock(r.durationSec)}</div>
+      ${failList(r).length ? `<div class="hline">Non completate: <b>${failList(r).join(', ')}</b></div>` : ''}
       ${r.reps ? `<div class="hline">${repsLine(r.reps)}</div>` : ''}`;
   }
   if (r.notes) h += `<div class="hnotes">${esc(r.notes)}</div>`;
@@ -905,6 +942,20 @@ function showSummary(rec, title) {
   $('#sumBody').innerHTML = recHTML(rec, false);
   $('#sumNotes').value = rec.notes || '';
   $('#sumExtra').innerHTML = '';
+  if (rec.kind === 'session' && KO_TYPES.includes(rec.type) && rec.setsReached) {
+    const rows = Array.from({ length: rec.setsReached }, (_, i) => i + 1).map(k => `<b>Serie ${k}</b>` + ['L', 'R'].map(h => {
+      const f = rec.failed && rec.failed[k] && rec.failed[k][h];
+      return `<button data-k="${k}" data-h="${h}" class="${f ? 'ko' : ''}">${HAND_S[h]} ${f ? '✗ non compl.' : '✓ completata'}</button>`; }).join('')).join('');
+    $('#sumExtra').innerHTML = `<div class="field"><label>Serie completate</label><div class="kogrid" id="sumKo">${rows}</div><div class="hint">Tocca per segnare una serie non completata (o per correggere).</div></div>`;
+    $('#sumKo').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      rec.failed = rec.failed || {}; const k = b.dataset.k, h = b.dataset.h;
+      rec.failed[k] = rec.failed[k] || { L: false, R: false }; rec.failed[k][h] = !rec.failed[k][h];
+      if (!rec.failed[k].L && !rec.failed[k].R) rec.failed[k] = undefined;
+      rec.failed = JSON.parse(JSON.stringify(rec.failed));
+      recountSets(rec); saveH(); showSummary(rec, $('#sumTitle').textContent);
+    });
+  }
   if (rec.kind === 'test' && rec.best.L != null && rec.best.R != null && rec.newMax == null) {
     const v = Math.min(rec.best.L, rec.best.R);
     if (v !== S.max) {
