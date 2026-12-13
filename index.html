@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Block 20">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Block 20 mm – Allenamento dita</title>
+<meta name="claude:search" content="Timer da allenamento per le dita con un block no-hang su tacca da 20 mm, con piano di 12 settimane (max hang, hang lifting, anaerobic capacity, repeaters, sub-daily, test del massimale). Si sceglie la seduta e una schermata a tutto colore guida ogni fase con countdown grande, bip e vibrazione. Tema scuro con pulsanti grandi; storico delle sedute salvato sul dispositivo. Simile a un interval timer per il fingerboard.">
+<style>
+:root{
+  --bg:#0f1115; --card:#1a1d24; --card2:#262b36; --line:#323846;
+  --text:#f4f5f7; --muted:#a3abb9; --accent:#ff6a2b; --today:#ffb020;
+  --good:#16a34a; --bad:#dc2626;
+  --c-up:#e0401a; --c-down:#1565d8; --c-rest:#0f7a46; --c-prep:#f5c400; --c-switch:#7a3ee6; --c-mob:#0e6f86;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+body{overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;border-radius:14px;background:var(--card2);min-height:56px;padding:0 14px;
+  font-weight:800;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:active{transform:scale(.97);filter:brightness(1.15)}
+button.primary{background:var(--accent);color:#111}
+button.good{background:var(--good);color:#fff}
+button.bad{background:var(--bad);color:#fff}
+button.ghost{background:transparent;border:2px solid var(--line)}
+input,select,textarea{font:inherit;color:var(--text);background:#0b0d11;border:2px solid var(--line);border-radius:12px;padding:12px;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+h1,h2,h3{margin:0}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+
+/* ---------- pagine ---------- */
+.screen{display:none}
+.screen.active{display:block}
+.page{padding:calc(var(--safe-t) + 14px) 14px calc(var(--safe-b) + 96px);max-width:640px;margin:0 auto}
+.page h2{font-size:26px;margin:4px 2px 14px}
+
+/* home header */
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile{background:var(--card);border-radius:18px;padding:10px 10px 12px;text-align:center}
+.tile .lbl{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.tile .row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px}
+.tile .row button{min-width:48px;min-height:52px;font-size:26px;padding:0}
+.tile .big{font-size:clamp(28px,9vw,34px);font-weight:900;font-variant-numeric:tabular-nums;flex:1;min-width:0;cursor:pointer}
+.tile .sub{font-size:13px;color:var(--muted);margin-top:2px}
+.switchrow{display:flex;align-items:center;justify-content:space-between;background:var(--card);border-radius:16px;padding:10px 14px;margin-top:10px;min-height:64px;font-weight:700;cursor:pointer}
+.tog{position:relative;width:62px;height:36px;flex:none}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.tog span{position:absolute;inset:0;background:#3a4050;border-radius:99px;transition:.2s}
+.tog span::after{content:"";position:absolute;left:4px;top:4px;width:28px;height:28px;border-radius:50%;background:#fff;transition:.2s}
+.tog input:checked+span{background:var(--good)}
+.tog input:checked+span::after{transform:translateX(26px)}
+.today-line{margin:16px 4px 8px;font-weight:700;color:var(--muted)}
+.section-title{margin:18px 4px 8px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800}
+
+/* card sedute */
+.card{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:18px;padding:12px;margin-bottom:10px;border:3px solid transparent;cursor:pointer;min-height:104px}
+.card:active{filter:brightness(1.2)}
+.card.today{border-color:var(--today);box-shadow:0 0 0 3px rgba(255,176,32,.18)}
+.card .ill{flex:none;width:58px;height:86px}
+.card .ill svg{width:100%;height:100%}
+.card .cbody{flex:1;min-width:0}
+.cday{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.card.today .cday{color:var(--today)}
+.cname{font-size:21px;font-weight:900;margin:1px 0 3px}
+.cparams{font-size:15px;color:#d5d9e1}
+.cload{font-size:16px;margin-top:3px}
+.cload b{font-size:19px;color:#fff}
+.cdisc{font-size:14px;color:var(--today);font-weight:700}
+.cdur{font-size:13px;color:var(--muted);margin-top:2px}
+.card .go{flex:none;width:46px;height:46px;border-radius:50%;background:var(--accent);color:#111;display:grid;place-items:center;font-size:20px;font-weight:900}
+
+/* bottom nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(15,17,21,.96);
+  border-top:1px solid var(--line);padding:8px 10px calc(var(--safe-b) + 8px);z-index:20;backdrop-filter:blur(6px)}
+nav.tabs button{min-height:58px;background:transparent;color:var(--muted);font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button .ic{font-size:22px;line-height:1}
+nav.tabs button.on{color:var(--text);background:var(--card2)}
+
+/* storico */
+.chips{display:flex;gap:8px;margin-bottom:12px}
+.chips button{min-height:46px;flex:1;background:var(--card)}
+.chips button.on{background:var(--accent);color:#111}
+.hitem{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;position:relative}
+.hitem .hdate{font-size:13px;color:var(--muted);font-weight:700;text-transform:capitalize}
+.hitem .hname{font-size:19px;font-weight:900;margin:2px 0}
+.hitem .hline{font-size:15px;color:#d5d9e1;margin-top:2px}
+.hitem .hnotes{font-size:15px;margin-top:6px;padding:8px 10px;background:#0b0d11;border-radius:10px;white-space:pre-wrap}
+.hitem .del{position:absolute;right:8px;top:8px;min-height:40px;width:40px;padding:0;background:transparent;color:var(--muted);font-size:20px}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--card2);margin-left:6px;vertical-align:middle}
+.badge.ok{background:#14532d;color:#bbf7d0}.badge.ko{background:#7f1d1d;color:#fecaca}.badge.test{background:#4c1d95;color:#ddd6fe}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+
+/* impostazioni */
+.field{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.field label{display:block;font-weight:800;margin-bottom:8px}
+.field .hint{font-size:13px;color:var(--muted);margin-top:6px}
+.field .inrow{display:flex;gap:8px}
+.field .inrow button{min-width:56px;font-size:22px;padding:0}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow button{flex:1}
+
+/* ---------- seduta in corso ---------- */
+#run{position:fixed;inset:0;flex-direction:column;overflow:hidden;z-index:30;
+  padding:calc(var(--safe-t) + 8px) 12px calc(var(--safe-b) + 10px);background:var(--c-prep);color:#fff}
+#run.active{display:flex}
+#run.ph-up{background:var(--c-up)}
+#run.ph-down{background:var(--c-down)}
+#run.ph-rest{background:var(--c-rest)}
+#run.ph-prep{background:var(--c-prep);color:#141414}
+#run.ph-switch{background:var(--c-switch)}
+#run.ph-mob{background:var(--c-mob)}
+#run.ph-end{background:#2b2f3a}
+.rtop{display:flex;align-items:center;gap:10px;height:min(8vh,64px);flex:none}
+.rtop .rill{height:100%;aspect-ratio:60/90;flex:none}
+.rtop .rill svg{width:100%;height:100%}
+.rtitle{min-width:0}
+.rname{font-weight:900;font-size:min(5vw,2.6vh);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsec{font-size:min(4vw,2.1vh);opacity:.85;font-weight:700}
+.rtot{margin-left:auto;text-align:right;font-size:min(3.8vw,2vh);font-weight:700;opacity:.9;flex:none}
+.rtot b{display:block;font-size:min(5.2vw,2.8vh);font-variant-numeric:tabular-nums}
+.rphase{font-size:min(15.5vw,10.5vh);font-weight:900;text-align:center;overflow:hidden;line-height:1;letter-spacing:.01em;margin-top:1vh;flex:none;white-space:nowrap}
+.rhand{font-size:min(9vw,5.4vh);font-weight:900;text-align:center;line-height:1.1;margin-top:.6vh;flex:none;letter-spacing:.03em}
+.rhand.small{font-size:min(6vw,3.4vh);opacity:.92}
+.rload{font-size:min(9vw,5.2vh);text-align:center;font-weight:900;line-height:1.1;flex:none}
+.rload .pre{font-size:.55em;font-weight:800;opacity:.9}
+.rdisc{font-size:min(4.6vw,2.6vh);text-align:center;font-weight:800;flex:none;min-height:1.2em}
+.rinfo{font-size:min(5.2vw,2.9vh);text-align:center;font-weight:800;flex:none;margin-top:.3vh}
+.rcount{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;font-size:min(40vw,23vh);font-weight:900;
+  font-variant-numeric:tabular-nums;line-height:.9;letter-spacing:-.02em}
+#run.paused .rcount{opacity:.35}
+.rpause{display:none;text-align:center;font-weight:900;font-size:min(6vw,3.2vh);letter-spacing:.1em}
+#run.paused .rpause{display:block}
+.rbar{height:min(3vw,2vh);background:rgba(0,0,0,.28);border-radius:99px;overflow:hidden;flex:none}
+.rbar>i{display:block;height:100%;width:0;background:currentColor;opacity:.95}
+.rnext{background:rgba(0,0,0,.28);border-radius:14px;padding:.9vh 12px;font-size:min(4.3vw,2.3vh);margin-top:1vh;flex:none;line-height:1.35}
+#run.ph-prep .rnext{background:rgba(0,0,0,.12)}
+.rnext b{font-weight:900}
+.warn{color:#fff;background:#111;border-radius:6px;padding:0 6px;font-weight:900}
+.rfail{min-height:max(64px,9vh);font-size:min(5.4vw,3vh);background:#111;color:#fff;margin-top:1vh;border:3px solid #fff;flex:none;width:100%}
+.rctrl{display:grid;grid-template-columns:1fr 1.35fr 1fr 1fr;gap:8px;margin-top:1vh;flex:none}
+.rctrl button{min-height:max(60px,9vh);background:rgba(0,0,0,.34);color:#fff;font-size:min(4.2vw,2.3vh);padding:0 4px;line-height:1.1}
+.rctrl button .ic{display:block;font-size:1.5em}
+.rctrl #bEnd{background:rgba(0,0,0,.55)}
+
+/* ---------- test massimale ---------- */
+#test.active{display:flex}
+#test{position:fixed;inset:0;flex-direction:column;z-index:25;background:var(--bg);
+  padding:calc(var(--safe-t) + 10px) 14px calc(var(--safe-b) + 12px);overflow:hidden;gap:1.2vh}
+.thead{display:flex;align-items:center;gap:10px;flex:none}
+.thead h2{font-size:min(6vw,3.2vh);flex:1}
+.thead button{min-height:48px}
+.thands{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+.thands button{min-height:max(64px,9vh);font-size:min(6vw,3.2vh);background:var(--card);border:3px solid var(--line)}
+.thands button.on{background:var(--accent);color:#111;border-color:var(--accent)}
+.tload{text-align:center;flex:none}
+.tload .v{font-size:min(17vw,10vh);font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.tload .d{font-size:min(4.6vw,2.5vh);color:var(--today);font-weight:800;min-height:1.2em}
+.tload .p{font-size:min(4vw,2.1vh);color:var(--muted)}
+.tadj{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:none}
+.tadj button{min-height:max(60px,8.5vh);font-size:min(5.6vw,3vh)}
+#tGo{min-height:max(76px,11vh);font-size:min(7vw,4vh);flex:none}
+.tbest{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:none}
+.tbest div{background:var(--card);border-radius:14px;padding:8px;text-align:center;font-size:min(4vw,2.1vh);color:var(--muted);font-weight:700}
+.tbest b{display:block;color:var(--text);font-size:min(6.5vw,3.6vh)}
+.tlist{flex:1;min-height:0;overflow:hidden;font-size:min(4vw,2.2vh);color:#d5d9e1;background:var(--card);border-radius:14px;padding:8px 12px;line-height:1.5}
+.tbtm{display:flex;gap:8px;flex:none}
+.tbtm button{flex:1;min-height:max(60px,8vh);font-size:min(4.4vw,2.4vh)}
+
+/* modale e toast */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(var(--safe-b) + 12px)}
+.mbox{background:var(--card);border-radius:22px;padding:18px;width:100%;max-width:560px;max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line)}
+.mbox h3{font-size:24px;margin-bottom:10px}
+.mbody{font-size:16px;line-height:1.45;color:#dfe3ea}
+.mbody ul{margin:6px 0;padding-left:20px}
+.mbtns{display:flex;gap:10px;margin-top:16px}
+.mbtns button{flex:1;min-height:68px;font-size:20px}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 96px);transform:translateX(-50%);background:#fff;color:#111;font-weight:800;padding:12px 18px;border-radius:14px;z-index:60;max-width:90vw;text-align:center;box-shadow:0 6px 30px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+
+<!-- ================= HOME ================= -->
+<section id="home" class="screen page active">
+  <div class="top">
+    <div class="tile">
+      <div class="lbl">Settimana</div>
+      <div class="row"><button id="wkPrev" aria-label="Settimana precedente">‹</button><div class="big" id="wkVal">1</div><button id="wkNext" aria-label="Settimana successiva">›</button></div>
+      <div class="sub" id="wkPhase"></div>
+    </div>
+    <div class="tile">
+      <div class="lbl">Massimale</div>
+      <div class="row"><button id="maxMinus" aria-label="Meno 0,5 kg">−</button><div class="big" id="maxVal" title="Tocca per modificare">40,5</div><button id="maxPlus" aria-label="Più 0,5 kg">+</button></div>
+      <div class="sub">kg · tocca il numero per scriverlo</div>
+    </div>
+  </div>
+  <label class="switchrow"><span>Includi riscaldamento</span><span class="tog"><input type="checkbox" id="wuHome"><span></span></span></label>
+  <div class="today-line" id="todayLine"></div>
+  <div id="cards"></div>
+  <div class="section-title">Altre sedute</div>
+  <div id="extraCards"></div>
+</section>
+
+<!-- ================= STORICO ================= -->
+<section id="history" class="screen page">
+  <h2>Storico</h2>
+  <div class="chips"><button data-f="all" class="on">Tutto</button><button data-f="session">Sedute</button><button data-f="test">Test</button></div>
+  <div id="histList"></div>
+</section>
+
+<!-- ================= IMPOSTAZIONI ================= -->
+<section id="settings" class="screen page">
+  <h2>Impostazioni</h2>
+  <div class="field">
+    <label for="setMax">Massimale di riferimento (kg)</label>
+    <div class="inrow"><button data-adj="setMax:-0.5">−</button><input id="setMax" inputmode="decimal"><button data-adj="setMax:0.5">+</button></div>
+    <div class="hint">Massimale della mano più debole su tacca da 20 mm (carico totale sollevato). Lo stesso peso vale per entrambe le mani.</div>
+  </div>
+  <div class="field">
+    <label for="setBlock">Peso di block + pin (kg)</label>
+    <div class="inrow"><button data-adj="setBlock:-0.5">−</button><input id="setBlock" inputmode="decimal"><button data-adj="setBlock:0.5">+</button></div>
+    <div class="hint">Se maggiore di 0, insieme al carico totale viene mostrato quanti kg di dischi aggiungere.</div>
+  </div>
+  <div class="field">
+    <label for="setWeek">Settimana del piano</label>
+    <select id="setWeek"></select>
+  </div>
+  <label class="switchrow"><span>Includi riscaldamento</span><span class="tog"><input type="checkbox" id="setWarm"><span></span></span></label>
+  <label class="switchrow"><span>Suoni</span><span class="tog"><input type="checkbox" id="setSound"><span></span></span></label>
+  <label class="switchrow"><span>Vibrazione</span><span class="tog"><input type="checkbox" id="setVib"><span></span></span></label>
+  <div class="btnrow" style="margin-top:10px"><button id="testSound">🔊 Prova suono</button></div>
+  <div class="section-title">Dati</div>
+  <div class="btnrow"><button id="exportBtn">Esporta storico (JSON)</button><button id="clearBtn" class="ghost">Cancella storico</button></div>
+  <p class="muted" style="font-size:13px;margin-top:18px">Tutti i carichi = massimale × percentuale, arrotondati a 0,5 kg. Dati salvati solo su questo dispositivo.</p>
+</section>
+
+<nav class="tabs" id="tabs">
+  <button data-go="home" class="on"><span class="ic">🏋️</span>Allenamento</button>
+  <button data-go="history"><span class="ic">📋</span>Storico</button>
+  <button data-go="settings"><span class="ic">⚙️</span>Impostazioni</button>
+</nav>
+
+<!-- ================= RIEPILOGO ================= -->
+<section id="summary" class="screen page">
+  <h2 id="sumTitle">Seduta completata</h2>
+  <div class="hitem" id="sumBody"></div>
+  <div id="sumExtra"></div>
+  <div class="field">
+    <label for="sumNotes">Note (facoltative)</label>
+    <textarea id="sumNotes" rows="4" placeholder="Sensazioni, dolori, condizioni della tacca…"></textarea>
+    <div class="hint">La seduta è già salvata nello storico; le note si salvano mentre scrivi.</div>
+  </div>
+  <button class="primary" id="sumDone" style="width:100%;min-height:68px;font-size:20px">Torna alla home</button>
+</section>
+
+<!-- ================= SEDUTA IN CORSO ================= -->
+<section id="run" class="screen">
+  <div class="rtop">
+    <div class="rill" id="rIll"></div>
+    <div class="rtitle"><div class="rname" id="rName"></div><div class="rsec" id="rSec"></div></div>
+    <div class="rtot">fine tra<b id="rTot">0:00</b></div>
+  </div>
+  <div class="rphase" id="rPhase">PREPARATI</div>
+  <div class="rhand" id="rHand"></div>
+  <div class="rload" id="rLoad"></div>
+  <div class="rdisc" id="rDisc"></div>
+  <div class="rinfo" id="rInfo"></div>
+  <div class="rpause">IN PAUSA</div>
+  <div class="rcount" id="rCount">5</div>
+  <div class="rbar"><i id="rBar"></i></div>
+  <div class="rnext" id="rNext"></div>
+  <button class="rfail hidden" id="bFail">NON CHIUDO PIÙ – FINE SERIE</button>
+  <div class="rctrl">
+    <button id="bPrev"><span class="ic">⏮</span>Indietro</button>
+    <button id="bPause"><span class="ic">⏸</span>Pausa</button>
+    <button id="bSkip"><span class="ic">⏭</span>Salta</button>
+    <button id="bEnd"><span class="ic">✕</span>Termina</button>
+  </div>
+</section>
+
+<!-- ================= TEST MASSIMALE ================= -->
+<section id="test" class="screen">
+  <div class="thead"><h2>Test del massimale</h2><button id="tExit" class="ghost">Esci</button></div>
+  <div class="thands"><button data-h="L" id="tL">SINISTRA</button><button data-h="R" id="tR">DESTRA</button></div>
+  <div class="tload"><div class="v" id="tVal">0 kg</div><div class="d" id="tDisc"></div><div class="p" id="tPct"></div></div>
+  <div class="tadj"><button data-d="-2.5">−2,5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="2.5">+2,5</button></div>
+  <button class="primary" id="tGo">TENTATIVO</button>
+  <div class="tbest"><div>Migliore SX<b id="tBL">—</b></div><div>Migliore DX<b id="tBR">—</b></div></div>
+  <div class="tlist" id="tList"></div>
+  <div class="tbtm"><button id="tUpd" class="good hidden">Aggiorna massimale</button><button id="tEnd">Fine test</button></div>
+</section>
+
+<div id="modal" class="modal hidden"><div class="mbox"><h3 id="mTitle"></h3><div class="mbody" id="mBody"></div><div class="mbtns" id="mBtns"></div></div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   PIANO 12 SETTIMANE — modifica liberamente questa struttura.
+   Ogni settimana ha 3 sedute nell'ordine: lunedì, mercoledì, venerdì.
+   type: 'maxhang' | 'hanglift' | 'anaerobic' | 'repeaters' | 'subdaily' | 'test'
+   sets = serie (per mano), reps = ripetizioni per serie (repeaters: massimo),
+   pct  = percentuale del massimale.
+   ===================================================================== */
+const PLAN = [
+  { week: 1,  phase: 'Introduzione', days: [
+    { type: 'maxhang',   sets: 4, pct: 70 },
+    { type: 'hanglift',  sets: 3, reps: 3, pct: 65 },
+    { type: 'anaerobic', sets: 3, reps: 5, pct: 60 } ] },
+  { week: 2,  phase: 'Introduzione', days: [
+    { type: 'maxhang',   sets: 5, pct: 75 },
+    { type: 'hanglift',  sets: 4, reps: 3, pct: 70 },
+    { type: 'test' } ] },
+  { week: 3,  phase: 'Forza', days: [
+    { type: 'maxhang',   sets: 6, pct: 85 },
+    { type: 'hanglift',  sets: 5, reps: 3, pct: 80 },
+    { type: 'anaerobic', sets: 4, reps: 5, pct: 80 } ] },
+  { week: 4,  phase: 'Forza', days: [
+    { type: 'maxhang',   sets: 6, pct: 85 },
+    { type: 'hanglift',  sets: 5, reps: 3, pct: 80 },
+    { type: 'anaerobic', sets: 4, reps: 5, pct: 80 } ] },
+  { week: 5,  phase: 'Forza', days: [
+    { type: 'maxhang',   sets: 6, pct: 90 },
+    { type: 'hanglift',  sets: 5, reps: 3, pct: 80 },
+    { type: 'anaerobic', sets: 4, reps: 5, pct: 80 } ] },
+  { week: 6,  phase: 'Forza', days: [
+    { type: 'maxhang',   sets: 6, pct: 90 },
+    { type: 'hanglift',  sets: 5, reps: 3, pct: 80 },
+    { type: 'anaerobic', sets: 4, reps: 5, pct: 80 } ] },
+  { week: 7,  phase: 'Scarico', days: [
+    { type: 'maxhang',   sets: 3, pct: 75 },
+    { type: 'hanglift',  sets: 3, reps: 3, pct: 70 },
+    { type: 'test' } ] },
+  { week: 8,  phase: 'Capacità', days: [
+    { type: 'anaerobic', sets: 6, reps: 5, pct: 80 },
+    { type: 'maxhang',   sets: 4, pct: 90 },
+    { type: 'repeaters', sets: 3, reps: 12, pct: 80 } ] },
+  { week: 9,  phase: 'Capacità', days: [
+    { type: 'anaerobic', sets: 6, reps: 5, pct: 80 },
+    { type: 'maxhang',   sets: 4, pct: 90 },
+    { type: 'repeaters', sets: 3, reps: 12, pct: 80 } ] },
+  { week: 10, phase: 'Capacità', days: [
+    { type: 'anaerobic', sets: 6, reps: 5, pct: 80 },
+    { type: 'maxhang',   sets: 4, pct: 90 },
+    { type: 'repeaters', sets: 3, reps: 12, pct: 80 } ] },
+  { week: 11, phase: 'Capacità', days: [
+    { type: 'anaerobic', sets: 6, reps: 5, pct: 80 },
+    { type: 'maxhang',   sets: 4, pct: 90 },
+    { type: 'repeaters', sets: 3, reps: 12, pct: 80 } ] },
+  { week: 12, phase: 'Scarico + test', days: [
+    { type: 'maxhang',   sets: 3, pct: 70 },
+    { type: 'hanglift',  sets: 3, reps: 3, pct: 65 },
+    { type: 'test' } ] },
+];
+// Sedute sempre disponibili, fuori dal piano
+const EXTRA = [ { type: 'subdaily', pct: 35 }, { type: 'test' } ];
+
+/* Tempi (secondi) */
+const T = {
+  prep: 5,                 // "Preparati" prima di ogni fase di lavoro
+  switchHand: 10,          // cambio mano
+  mobility: 180,           // mobilità iniziale (saltabile)
+  warmup: { steps: [50, 60, 70, 80], hold: 5, rest: 60 },   // % del carico di lavoro della seduta
+  maxhang:   { hold: 10, rest: 120 },
+  hanglift:  { up: 3, down: 3, rest: 150, warmup: [[50, 6], [60, 5], [70, 3], [75, 3]], warmupRest: 60 },
+  anaerobic: { up: 7, down: 3, rest: 150 },
+  repeaters: { up: 10, down: 6, rest: 240 },
+  subdaily:  { up: 10, down: 15, total: 600 },
+  test:      { startPct: 85, hold: 10, rest: 180 },
+};
+/* ===================================================================== */
+
+const TYPES = {
+  maxhang:   { name: 'Max hang',            color: '#ff6a2b', params: s => `${s.sets} serie × ${T.maxhang.hold}″ per mano · rec. ${dur(T.maxhang.rest)}` },
+  hanglift:  { name: 'Hang lifting',        color: '#f59e0b', params: s => `${s.sets} serie × ${s.reps} rip (${T.hanglift.up}″ su / ${T.hanglift.down}″ giù) · + risc. specifico` },
+  anaerobic: { name: 'Anaerobic capacity',  color: '#ef4444', params: s => `${s.sets} serie × ${s.reps} rip (${T.anaerobic.up}″ su / ${T.anaerobic.down}″ giù)` },
+  repeaters: { name: 'Repeaters 10/6',      color: '#e11d48', params: s => `${s.sets} serie per mano · fino al cedimento (max ${s.reps} rip, ${T.repeaters.up}″/${T.repeaters.down}″)` },
+  subdaily:  { name: 'Sub-daily',           color: '#22c55e', warmup: false, params: s => `${T.subdaily.total / 60}′ alternando SX/DX · ${T.subdaily.up}″ su / ${T.subdaily.down}″ pausa` },
+  test:      { name: 'Test del massimale',  color: '#a855f7', params: s => `Tentativi da ${T.test.hold}″ · si parte dall'${T.test.startPct}%` },
+};
+const DAYS = ['Lunedì', 'Mercoledì', 'Venerdì'];
+const HAND = { L: 'SINISTRA', R: 'DESTRA' };
+const HAND_S = { L: 'SX', R: 'DX' };
+const PHASE = { prep: 'PREPARATI', up: 'SOLLEVA', down: 'APPOGGIA', rest: 'RECUPERO', switch: 'CAMBIO MANO', mob: 'MOBILITÀ' };
+
+/* ---------- utilità ---------- */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const nf = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
+const rnd = x => Math.round(x * 2) / 2;
+const kg = x => nf.format(x) + ' kg';
+const parseNum = v => parseFloat(String(v).replace(',', '.'));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function dur(sec) { sec = Math.round(sec); if (sec < 60) return sec + '″'; const m = Math.floor(sec / 60), s = sec % 60; return s ? `${m}′${String(s).padStart(2, '0')}″` : `${m}′`; }
+function clock(sec) { sec = Math.max(0, Math.ceil(sec)); const m = Math.floor(sec / 60), s = sec % 60; return `${m}:${String(s).padStart(2, '0')}`; }
+function count(sec) { const c = Math.max(0, Math.ceil(sec - 1e-6)); return c >= 60 ? clock(c) : String(c); }
+
+/* ---------- impostazioni e storico ---------- */
+const LS_S = 'block20.settings', LS_H = 'block20.history';
+const DEF = { max: 40.5, blockWeight: 0, week: 1, sound: true, vibration: true, warmup: true };
+function loadLS(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+let S = Object.assign({}, DEF, loadLS(LS_S, {}));
+let H = loadLS(LS_H, []); if (!Array.isArray(H)) H = [];
+function saveS() { try { localStorage.setItem(LS_S, JSON.stringify(S)); } catch (e) {} }
+function saveH() { try { localStorage.setItem(LS_H, JSON.stringify(H)); } catch (e) { toast('Impossibile salvare lo storico'); } }
+function sanitize() {
+  S.max = rnd(Math.min(300, Math.max(1, +S.max || DEF.max)));
+  S.blockWeight = rnd(Math.min(100, Math.max(0, +S.blockWeight || 0)));
+  S.week = Math.min(PLAN.length, Math.max(1, Math.round(+S.week || 1)));
+}
+sanitize();
+
+const weekPlan = w => PLAN.find(p => p.week === w) || PLAN[0];
+const loadPct = p => rnd(S.max * p / 100);
+const sessLoad = s => s.type === 'test' ? S.max : loadPct(s.pct);
+const discs = x => S.blockWeight > 0 ? Math.max(0, rnd(x - S.blockWeight)) : null;
+
+/* ---------- illustrazione SVG: block appeso al pin con dischi ---------- */
+function blockSVG(pct, color) {
+  const n = Math.max(1, Math.min(5, Math.round((pct || 60) / 20)));
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const w = 34 - i * 3, y = 79 - i * 7;
+    d += `<rect x="${30 - w / 2}" y="${y}" width="${w}" height="6" rx="2" fill="${color}" opacity="${1 - i * 0.12}"/>`;
+  }
+  return `<svg viewBox="0 0 60 90" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect x="11" y="4" width="38" height="19" rx="3" fill="#b9874a"/>
+    <rect x="11" y="4" width="38" height="5" rx="2" fill="#e6c08a"/>
+    <path d="M11 9 h38" stroke="#7a5527" stroke-width="1"/>
+    <circle cx="30" cy="26" r="3.2" fill="none" stroke="#cfd5de" stroke-width="2"/>
+    <rect x="28.6" y="28" width="2.8" height="58" rx="1.2" fill="#cfd5de"/>
+    ${d}
+    <rect x="24" y="85.5" width="12" height="3" rx="1.2" fill="#8b93a1"/>
+  </svg>`;
+}
+
+/* ---------- costruzione degli step ---------- */
+// Uno step: { kind, dur, hand, load, section, setLabel, set, sets, rep, reps, pctLabel, seriesId, endSet, label, note }
+function block(steps, o) {          // preparati + ripetizioni di una mano
+  const base = { hand: o.hand, load: o.load, section: o.section, setLabel: o.setLabel, set: o.set, sets: o.sets, reps: o.reps, pctLabel: o.pctLabel, seriesId: o.seriesId };
+  steps.push(Object.assign({}, base, { kind: 'prep', dur: T.prep, rep: 1 }));
+  for (let r = 1; r <= o.reps; r++) {
+    const up = Object.assign({}, base, { kind: 'up', dur: o.up, rep: r });
+    if (r === o.reps && o.endSet) up.endSet = o.endSet;
+    steps.push(up);
+    if (r < o.reps) steps.push(Object.assign({}, base, { kind: 'down', dur: o.down, rep: r }));
+  }
+}
+function pair(steps, o) {           // SX → cambio mano → DX
+  block(steps, Object.assign({}, o, { hand: 'L', endSet: null }));
+  steps.push({ kind: 'switch', dur: T.switchHand, section: o.section, load: o.load });
+  block(steps, Object.assign({}, o, { hand: 'R' }));
+}
+const rest = (steps, d, section, label) => steps.push({ kind: 'rest', dur: d, section, label });
+
+function warmupSteps(steps, L) {
+  steps.push({ kind: 'mob', dur: T.mobility, section: 'Riscaldamento', note: 'Polsi, dita, avambracci, spalle · puoi saltare' });
+  const W = T.warmup.steps;
+  W.forEach((p, i) => {
+    pair(steps, { load: rnd(L * p / 100), up: T.warmup.hold, down: 0, reps: 1, section: 'Riscaldamento', setLabel: 'Gradino', set: i + 1, sets: W.length, pctLabel: `${p}% del carico` });
+    rest(steps, T.warmup.rest, 'Riscaldamento');
+  });
+}
+
+function buildSteps(s, withWarmup) {
+  const steps = [], L = sessLoad(s), sec = 'Serie di lavoro', pl = s.pct ? `${s.pct}%` : '';
+  if (withWarmup && TYPES[s.type].warmup !== false) warmupSteps(steps, L);
+  if (s.type === 'maxhang') {
+    for (let k = 1; k <= s.sets; k++) {
+      pair(steps, { load: L, up: s.hold || T.maxhang.hold, down: 0, reps: 1, section: sec, setLabel: 'Serie', set: k, sets: s.sets, pctLabel: pl, endSet: k });
+      if (k < s.sets) rest(steps, T.maxhang.rest, sec);
+    }
+  } else if (s.type === 'hanglift' || s.type === 'anaerobic') {
+    const c = T[s.type];
+    if (s.type === 'hanglift') {
+      c.warmup.forEach(([p, n], i) => {
+        pair(steps, { load: rnd(L * p / 100), up: c.up, down: c.down, reps: n, section: 'Riscaldamento specifico', setLabel: 'Gradino', set: i + 1, sets: c.warmup.length, pctLabel: `${p}% × ${n}` });
+        rest(steps, c.warmupRest, 'Riscaldamento specifico');
+      });
+    }
+    for (let k = 1; k <= s.sets; k++) {
+      pair(steps, { load: L, up: c.up, down: c.down, reps: s.reps, section: sec, setLabel: 'Serie', set: k, sets: s.sets, pctLabel: pl, endSet: k });
+      if (k < s.sets) rest(steps, c.rest, sec);
+    }
+  } else if (s.type === 'repeaters') {
+    const c = T.repeaters;
+    for (let k = 1; k <= s.sets; k++) {
+      for (const h of ['L', 'R']) {
+        block(steps, { hand: h, load: L, up: c.up, down: c.down, reps: s.reps || 12, section: sec, setLabel: 'Serie', set: k, sets: s.sets, pctLabel: pl, seriesId: h + k, endSet: h === 'R' ? k : null });
+        if (!(k === s.sets && h === 'R')) rest(steps, c.rest, sec);
+      }
+    }
+  } else if (s.type === 'subdaily') {
+    const c = T.subdaily, n = Math.floor(c.total / (c.up + c.down)) || 1;
+    steps.push({ kind: 'prep', dur: T.prep, hand: 'L', load: L, section: sec, setLabel: 'Tenuta', set: 1, sets: n, pctLabel: pl });
+    for (let i = 1; i <= n; i++) {
+      const h = i % 2 ? 'L' : 'R';
+      steps.push({ kind: 'up', dur: c.up, hand: h, load: L, section: sec, setLabel: 'Tenuta', set: i, sets: n, pctLabel: pl, endSet: i });
+      if (i < n) rest(steps, c.down, sec, 'PAUSA');
+    }
+  }
+  return steps;
+}
+const totalDur = steps => steps.reduce((a, s) => a + s.dur, 0);
+
+/* ---------- audio, vibrazione, wake lock ---------- */
+let actx = null;
+function ensureAudio() {
+  try {
+    if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+    if (actx && actx.state === 'suspended') actx.resume();
+  } catch (e) {}
+}
+function tone(f, d, when = 0, vol = 0.32, type = 'square') {
+  if (!S.sound || !actx) return;
+  try {
+    const t = actx.currentTime + when, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.setValueAtTime(vol, t + Math.max(0.02, d - 0.03));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + d + 0.03);
+  } catch (e) {}
+}
+function vib(p) { if (S.vibration && navigator.vibrate) { try { navigator.vibrate(p); } catch (e) {} } }
+const SND = {
+  up:     () => { tone(880, 0.45); vib(400); },
+  down:   () => { tone(520, 0.22); vib(120); },
+  rest:   () => { tone(660, 0.2); tone(440, 0.4, 0.24); vib([150, 80, 150]); },
+  prep:   () => { tone(660, 0.15); vib(80); },
+  switch: () => { tone(660, 0.14); tone(990, 0.2, 0.18); vib([80, 60, 80, 60, 80]); },
+  mob:    () => { tone(600, 0.2); vib(100); },
+  tick:   () => { tone(1050, 0.09, 0, 0.26); vib(40); },
+  end:    () => { tone(660, 0.18); tone(880, 0.18, 0.22); tone(1175, 0.45, 0.44); vib([200, 100, 200, 100, 400]); },
+};
+let wl = null;
+async function wakeOn() {
+  try { if ('wakeLock' in navigator && (!wl || wl.released)) wl = await navigator.wakeLock.request('screen'); } catch (e) { wl = null; }
+}
+function wakeOff() { try { if (wl) wl.release(); } catch (e) {} wl = null; }
+
+/* ---------- navigazione ---------- */
+let current = 'home';
+function show(id) {
+  current = id;
+  $$('.screen').forEach(el => el.classList.toggle('active', el.id === id));
+  $('#tabs').classList.toggle('hidden', !['home', 'history', 'settings'].includes(id));
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.go === id));
+  if (id === 'run' || id === 'test') wakeOn(); else wakeOff();
+  if (id === 'home') renderHome();
+  if (id === 'history') renderHistory();
+  if (id === 'settings') renderSettings();
+  window.scrollTo(0, 0);
+}
+$$('#tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+
+/* ---------- modale e toast ---------- */
+function modal(title, body, buttons) {
+  return new Promise(res => {
+    $('#mTitle').textContent = title;
+    $('#mBody').innerHTML = body || '';
+    const box = $('#mBtns'); box.innerHTML = '';
+    buttons.forEach(b => {
+      const el = document.createElement('button');
+      el.textContent = b.label; if (b.cls) el.className = b.cls;
+      el.addEventListener('click', () => {
+        const extra = b.read ? b.read() : undefined;
+        $('#modal').classList.add('hidden');
+        res(b.read ? { value: b.value, extra } : b.value);
+      });
+      box.appendChild(el);
+    });
+    $('#modal').classList.remove('hidden');
+    const inp = $('#mBody input'); if (inp) setTimeout(() => { inp.focus(); inp.select && inp.select(); }, 50);
+  });
+}
+let toastT = null;
+function toast(msg) {
+  let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.classList.remove('hidden');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+/* ---------- HOME ---------- */
+function cardHTML(s, dayLabel, isToday, key) {
+  const t = TYPES[s.type];
+  let load = '', disc = '';
+  if (s.type === 'test') {
+    const st = loadPct(T.test.startPct);
+    load = `Massimale attuale <b>${kg(S.max)}</b> · si parte da ${kg(st)}`;
+  } else {
+    const L = sessLoad(s), d = discs(L);
+    load = `${s.pct}% · <b>${kg(L)}</b>`;
+    if (d != null) disc = `<div class="cdisc">Dischi da aggiungere: ${kg(d)}</div>`;
+  }
+  const steps = s.type === 'test' ? null : buildSteps(s, S.warmup);
+  const est = steps ? `≈ ${Math.round(totalDur(steps) / 60)} min${S.warmup && t.warmup !== false ? ' con riscaldamento' : ''}` : (S.warmup ? 'con riscaldamento' : '');
+  return `<div class="card${isToday ? ' today' : ''}" data-key="${key}" role="button" tabindex="0">
+    <div class="ill">${blockSVG(s.pct || 100, t.color)}</div>
+    <div class="cbody">
+      ${dayLabel ? `<div class="cday">${dayLabel}${isToday ? ' · OGGI' : ''}</div>` : ''}
+      <div class="cname">${t.name}</div>
+      <div class="cparams">${t.params(s)}</div>
+      <div class="cload">${load}</div>${disc}
+      <div class="cdur">${est}</div>
+    </div>
+    <div class="go">▶</div>
+  </div>`;
+}
+let cardMap = {};
+function renderHome() {
+  const wp = weekPlan(S.week);
+  $('#wkVal').textContent = S.week;
+  $('#wkPhase').textContent = `di ${PLAN.length} · ${wp.phase || ''}`;
+  $('#maxVal').textContent = nf.format(S.max);
+  $('#wuHome').checked = !!S.warmup;
+  const today = { 1: 0, 3: 1, 5: 2 }[new Date().getDay()];
+  $('#todayLine').textContent = today == null
+    ? 'Oggi non è giorno di seduta (lun · mer · ven): puoi comunque sceglierne una.'
+    : `Oggi è ${DAYS[today].toLowerCase()}: seduta prevista evidenziata.`;
+  cardMap = {};
+  $('#cards').innerHTML = wp.days.map((s, i) => { cardMap['d' + i] = s; return cardHTML(s, DAYS[i], i === today, 'd' + i); }).join('');
+  $('#extraCards').innerHTML = EXTRA.map((s, i) => { cardMap['x' + i] = s; return cardHTML(s, 'Extra', false, 'x' + i); }).join('');
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('.card[data-key]'); if (!c) return;
+  const s = cardMap[c.dataset.key]; if (s) openStart(s);
+});
+$('#wkPrev').addEventListener('click', () => { S.week = Math.max(1, S.week - 1); saveS(); renderHome(); });
+$('#wkNext').addEventListener('click', () => { S.week = Math.min(PLAN.length, S.week + 1); saveS(); renderHome(); });
+$('#maxMinus').addEventListener('click', () => { S.max = rnd(Math.max(1, S.max - 0.5)); saveS(); renderHome(); });
+$('#maxPlus').addEventListener('click', () => { S.max = rnd(S.max + 0.5); saveS(); renderHome(); });
+$('#maxVal').addEventListener('click', async () => {
+  const r = await modal('Massimale (kg)', `<input id="mInp" inputmode="decimal" value="${nf.format(S.max)}"><p class="muted" style="font-size:14px">Carico totale della mano più debole sulla tacca da 20 mm.</p>`,
+    [{ label: 'Annulla', value: false }, { label: 'Salva', value: true, cls: 'primary', read: () => $('#mInp').value }]);
+  if (r && r.value) { const v = parseNum(r.extra); if (v > 0) { S.max = v; sanitize(); saveS(); renderHome(); } else toast('Valore non valido'); }
+});
+$('#wuHome').addEventListener('change', e => { S.warmup = e.target.checked; saveS(); renderHome(); });
+
+/* ---------- avvio seduta ---------- */
+async function openStart(s) {
+  const t = TYPES[s.type];
+  let body;
+  if (s.type === 'test') {
+    body = `<p>${S.warmup ? 'Prima il riscaldamento (3′ di mobilità + tenute da 5″ al 50-60-70-80% del massimale), poi la schermata del test.' : 'Senza riscaldamento: si apre subito la schermata del test.'}</p>
+      <ul><li>Scegli la mano e regola il carico (±1 / ±2,5 kg), si parte da ${kg(loadPct(T.test.startPct))}</li><li>Tentativo: 5″ preparati + ${T.test.hold}″ di tenuta, poi ${dur(T.test.rest)} di recupero</li></ul>`;
+  } else {
+    const L = sessLoad(s), d = discs(L), steps = buildSteps(s, S.warmup);
+    body = `<p><b>${t.params(s)}</b><br>Carico: <b>${kg(L)}</b> (${s.pct}% di ${kg(S.max)})${d != null ? ` · dischi da aggiungere: <b>${kg(d)}</b>` : ''}</p>
+      <ul>${S.warmup && t.warmup !== false ? `<li>Riscaldamento: mobilità 3′ + tenute 5″ a ${T.warmup.steps.map(p => kg(rnd(L * p / 100))).join(' · ')}</li>` : ''}
+      ${s.type === 'hanglift' ? `<li>Risc. specifico: ${T.hanglift.warmup.map(([p, n]) => `${kg(rnd(L * p / 100))}×${n}`).join(' · ')}</li>` : ''}
+      <li>Prima la mano sinistra, poi la destra</li><li>Durata stimata ≈ ${Math.round(totalDur(steps) / 60)} min</li></ul>`;
+  }
+  const go = await modal(t.name, body, [{ label: 'Annulla', value: false }, { label: 'INIZIA', value: true, cls: 'primary' }]);
+  if (go) { ensureAudio(); startSession(s); }
+}
+
+function startSession(s) {
+  const t = TYPES[s.type];
+  if (s.type === 'test') {
+    const steps = S.warmup ? buildSteps(s, true) : [];
+    if (steps.length) runSteps(steps, { s, title: t.name + ' – riscaldamento', mode: 'test-warmup' }, () => openTest());
+    else openTest();
+    return;
+  }
+  const ctx = { s, title: t.name, week: S.week, load: sessLoad(s), max: S.max, t0: Date.now(), mode: 'session' };
+  runSteps(buildSteps(s, S.warmup), ctx, complete => endSession(ctx, complete));
+}
+
+/* ---------- motore del timer (tempo calcolato con Date.now) ---------- */
+const R = { steps: [], i: 0, start: 0, paused: false, pausedAt: 0, timer: null, ctx: null, onDone: null, ended: true, lastTick: null, doneSets: new Set(), reps: {} };
+function runSteps(steps, ctx, onDone) {
+  clearInterval(R.timer);
+  Object.assign(R, { steps, i: 0, ctx, onDone, paused: false, ended: false, lastTick: null, doneSets: new Set(), reps: {} });
+  lastRender = {};
+  R.start = Date.now();
+  $('#rName').textContent = ctx.title;
+  $('#rIll').innerHTML = blockSVG(ctx.s && ctx.s.pct || 100, '#ffffff');
+  $('#bEnd').lastChild.textContent = ctx.mode === 'test-rest' ? 'Chiudi' : 'Termina';
+  show('run');
+  enterStep();
+  R.timer = setInterval(tick, 100);
+}
+const elapsedMs = () => (R.paused ? R.pausedAt : Date.now()) - R.start;
+function leaveStep(st) {
+  if (st.kind === 'up' && st.seriesId) R.reps[st.seriesId] = st.rep;
+  if (st.endSet) R.doneSets.add(st.endSet);
+}
+function enterStep(silent) {
+  R.lastTick = null;
+  const st = R.steps[R.i];
+  if (!silent && st && SND[st.kind]) SND[st.kind]();
+  render();
+}
+function tick() {
+  if (R.ended || R.paused) return;
+  const now = Date.now();
+  let moved = false;
+  while (R.i < R.steps.length && now - R.start >= R.steps[R.i].dur * 1000) {
+    R.start += R.steps[R.i].dur * 1000;   // ancoraggio: nessuna deriva anche se i tick rallentano
+    leaveStep(R.steps[R.i]);
+    R.i++; moved = true;
+  }
+  if (R.i >= R.steps.length) return finishRun(true);
+  if (moved) enterStep();
+  const st = R.steps[R.i], c = Math.ceil(st.dur - (now - R.start) / 1000);
+  if (st.dur >= 5 && c >= 1 && c <= 3 && c !== R.lastTick) { R.lastTick = c; SND.tick(); }
+  render();
+}
+function finishRun(complete) {
+  if (R.ended) return;
+  R.ended = true; clearInterval(R.timer); lastRender = {};
+  if (complete) SND.end();
+  const run = $('#run'); run.className = 'screen active ph-end';
+  $('#rPhase').textContent = complete ? 'FATTO!' : 'STOP';
+  ['#rHand', '#rLoad', '#rDisc', '#rInfo', '#rNext'].forEach(s => $(s).textContent = '');
+  $('#rCount').textContent = '✓'; $('#rBar').style.width = '100%'; $('#bFail').classList.add('hidden');
+  const cb = R.onDone; R.onDone = null;
+  if (cb) setTimeout(() => cb(complete), complete ? 700 : 0);
+}
+function gotoStep(i) {
+  if (i >= R.steps.length) { R.i = R.steps.length; return finishRun(true); }
+  R.i = Math.max(0, i);
+  R.start = Date.now(); if (R.paused) R.pausedAt = R.start;
+  enterStep();
+}
+$('#bSkip').addEventListener('click', () => { if (R.ended) return; ensureAudio(); leaveStep(R.steps[R.i]); gotoStep(R.i + 1); });
+$('#bPrev').addEventListener('click', () => {
+  if (R.ended) return; ensureAudio();
+  const target = R.i > 0 ? R.i - 1 : 0;
+  const st = R.steps[target]; if (st.endSet) R.doneSets.delete(st.endSet);
+  gotoStep(target);
+});
+$('#bPause').addEventListener('click', () => {
+  if (R.ended) return; ensureAudio();
+  if (R.paused) { R.start += Date.now() - R.pausedAt; R.paused = false; } else { R.pausedAt = Date.now(); R.paused = true; }
+  render();
+});
+$('#bEnd').addEventListener('click', async () => {
+  if (R.ended) return;
+  if (R.ctx.mode === 'test-rest' || R.ctx.mode === 'test') return finishRun(false);
+  const ok = await modal(R.ctx.mode === 'test-warmup' ? 'Terminare il riscaldamento?' : 'Terminare la seduta?',
+    R.ctx.mode === 'test-warmup' ? 'Si passa direttamente alla schermata del test.' : 'La seduta verrà salvata nello storico come interrotta.',
+    [{ label: 'Continua', value: false }, { label: 'Termina', value: true, cls: 'bad' }]);
+  if (ok) finishRun(false);
+});
+$('#bFail').addEventListener('click', () => {
+  if (R.ended) return;
+  const st = R.steps[R.i]; if (!st.seriesId) return;
+  const sid = st.seriesId;
+  if (R.reps[sid] == null) R.reps[sid] = 0;
+  let j = R.i; while (j + 1 < R.steps.length && R.steps[j + 1].seriesId === sid) j++;
+  if (R.steps[j].endSet) R.doneSets.add(R.steps[j].endSet);
+  toast(`${HAND[sid[0]]}: ${R.reps[sid]} ripetizioni`);
+  gotoStep(j + 1);
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { if (!R.ended) tick(); if (current === 'run' || current === 'test') wakeOn(); }
+});
+
+function prevWorkLoad(before) { for (let j = before - 1; j >= 0; j--) if (R.steps[j].kind === 'up') return R.steps[j].load; return null; }
+function nextWork(from) { for (let j = from; j < R.steps.length; j++) if (R.steps[j].kind === 'up') return R.steps[j]; return null; }
+function infoOf(st) {
+  if (!st || !st.setLabel) return '';
+  let t = `${st.setLabel} ${st.set}/${st.sets}`;
+  if (st.reps > 1) t += ` · Rip ${st.rep}/${st.reps}`;
+  if (st.pctLabel) t += ` · ${st.pctLabel}`;
+  return t;
+}
+function labelOf(st) { return st.label || PHASE[st.kind]; }
+let lastRender = {};
+function setText(sel, v) { if (lastRender[sel] !== v) { lastRender[sel] = v; $(sel).innerHTML = v; return true; } return false; }
+function fitText(el) {            // riduce il carattere finché il testo entra in una riga
+  el.style.fontSize = '';
+  let fs = parseFloat(getComputedStyle(el).fontSize), n = 0;
+  while (el.scrollWidth > el.clientWidth + 1 && fs > 12 && n++ < 40) { fs *= 0.94; el.style.fontSize = fs + 'px'; }
+}
+function render() {
+  const st = R.steps[R.i]; if (!st) return;
+  const run = $('#run');
+  const cls = `screen active ph-${st.kind}${R.paused ? ' paused' : ''}`;
+  if (run.className !== cls) run.className = cls;
+  const remain = Math.max(0, st.dur - elapsedMs() / 1000);
+  const isWork = st.kind === 'up' || st.kind === 'down' || st.kind === 'prep';
+  const nw = isWork ? st : nextWork(R.i);
+  const refLoad = isWork ? st.load : prevWorkLoad(R.i);   // peso attualmente montato
+  setText('#rSec', esc(st.section || ''));
+  if (setText('#rPhase', labelOf(st))) fitText($('#rPhase'));
+  // mano
+  if (isWork && st.hand) { setText('#rHand', 'MANO ' + HAND[st.hand]); $('#rHand').classList.remove('small'); }
+  else if (nw && nw.hand) { setText('#rHand', '→ prossima: ' + HAND[nw.hand]); $('#rHand').classList.add('small'); }
+  else { setText('#rHand', st.note ? esc(st.note) : ''); $('#rHand').classList.add('small'); }
+  // carico
+  const ld = isWork ? st.load : nw ? nw.load : null;
+  if (ld != null) {
+    const chg = !isWork && refLoad != null && ld !== refLoad;
+    setText('#rLoad', (isWork ? '' : '<span class="pre">prossimo carico </span>') + kg(ld) + (chg ? ' <span class="warn pre">CAMBIA PESO</span>' : ''));
+    const d = discs(ld); setText('#rDisc', d != null ? `Dischi da aggiungere: ${kg(d)}` : '');
+  } else { setText('#rLoad', ''); setText('#rDisc', ''); }
+  setText('#rInfo', isWork ? infoOf(st) : (st.kind === 'mob' ? '' : (nw ? '→ ' + infoOf(nw) : '')));
+  // countdown
+  setText('#rCount', count(remain));
+  $('#rBar').style.width = (100 * (1 - remain / st.dur)).toFixed(1) + '%';
+  let tot = remain; for (let j = R.i + 1; j < R.steps.length; j++) tot += R.steps[j].dur;
+  setText('#rTot', clock(tot));
+  // anteprima
+  const nx = R.steps[R.i + 1];
+  let nt = '';
+  if (nx) {
+    nt = `Poi: <b>${labelOf(nx)}</b>${nx.hand && nx.kind !== 'rest' ? ' · ' + HAND[nx.hand] : ''} · ${dur(nx.dur)}`;
+    const nextW = nextWork(R.i + 1);
+    if (nextW) {
+      const change = refLoad != null && nextW.load !== refLoad;
+      const d = discs(nextW.load);
+      nt += `<br>Prossimo peso: <b>${kg(nextW.load)}</b>${d != null ? ` (dischi ${kg(d)})` : ''}${change ? ' <span class="warn">CAMBIA PESO</span>' : ''}`;
+    }
+  } else nt = 'Ultimo step della seduta';
+  setText('#rNext', nt);
+  $('#bFail').classList.toggle('hidden', !st.seriesId);
+  setText('#bPause', R.paused ? '<span class="ic">▶</span>Riprendi' : '<span class="ic">⏸</span>Pausa');
+  $('#bPrev').disabled = R.i === 0;
+}
+
+/* ---------- fine seduta + storico ---------- */
+let sumRecId = null;
+function endSession(ctx, complete) {
+  const s = ctx.s;
+  const setsTotal = new Set(R.steps.filter(x => x.endSet).map(x => x.endSet)).size;
+  const rec = {
+    id: Date.now(), kind: 'session', date: new Date().toISOString(), type: s.type, name: TYPES[s.type].name,
+    week: ctx.week, pct: s.pct, load: ctx.load, max: ctx.max, setsDone: R.doneSets.size, setsTotal,
+    completed: complete, durationSec: Math.round((Date.now() - ctx.t0) / 1000), notes: '',
+  };
+  if (s.type === 'repeaters') {
+    rec.reps = { L: [], R: [] };
+    for (let k = 1; k <= s.sets; k++) { rec.reps.L.push(R.reps['L' + k] ?? null); rec.reps.R.push(R.reps['R' + k] ?? null); }
+  }
+  H.push(rec); saveH();
+  showSummary(rec, complete ? 'Seduta completata 💪' : 'Seduta interrotta');
+}
+function repsLine(r) { const f = a => a.map(x => x == null ? '–' : x).join(' · '); return `Ripetizioni SX: <b>${f(r.L)}</b><br>Ripetizioni DX: <b>${f(r.R)}</b>`; }
+function recHTML(r, withDel) {
+  const date = new Date(r.date).toLocaleString('it-IT', { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  let h = `<div class="hdate">${date}${r.week ? ' · sett. ' + r.week : ''}</div>`;
+  if (r.kind === 'test') {
+    const att = (r.attempts || []).map(a => `${HAND_S[a.hand]} ${nf.format(a.load)}${a.clean ? '✓' : '✗'}`).join(', ');
+    h += `<div class="hname">Test del massimale<span class="badge test">TEST</span></div>
+      <div class="hline">Migliore SX: <b>${r.best.L != null ? kg(r.best.L) : '—'}</b> · DX: <b>${r.best.R != null ? kg(r.best.R) : '—'}</b></div>
+      <div class="hline">Tentativi: ${att || '—'}</div>
+      <div class="hline">Massimale prima: ${kg(r.maxBefore)}${r.newMax != null ? ` → <b>aggiornato a ${kg(r.newMax)}</b>` : ''}</div>`;
+  } else {
+    h += `<div class="hname">${esc(r.name)}<span class="badge ${r.completed ? 'ok' : 'ko'}">${r.completed ? 'COMPLETA' : 'INTERROTTA'}</span></div>
+      <div class="hline">Carico: <b>${kg(r.load)}</b>${r.pct ? ` (${r.pct}% di ${kg(r.max)})` : ''}</div>
+      <div class="hline">Serie completate: <b>${r.setsDone}/${r.setsTotal}</b> · durata ${clock(r.durationSec)}</div>
+      ${r.reps ? `<div class="hline">${repsLine(r.reps)}</div>` : ''}`;
+  }
+  if (r.notes) h += `<div class="hnotes">${esc(r.notes)}</div>`;
+  if (withDel) h += `<button class="del" data-del="${r.id}" aria-label="Elimina">🗑</button>`;
+  return h;
+}
+function showSummary(rec, title) {
+  sumRecId = rec.id;
+  $('#sumTitle').textContent = title;
+  $('#sumBody').innerHTML = recHTML(rec, false);
+  $('#sumNotes').value = rec.notes || '';
+  $('#sumExtra').innerHTML = '';
+  if (rec.kind === 'test' && rec.best.L != null && rec.best.R != null && rec.newMax == null) {
+    const v = Math.min(rec.best.L, rec.best.R);
+    if (v !== S.max) {
+      $('#sumExtra').innerHTML = `<button class="good" id="sumUpd" style="width:100%;min-height:68px;font-size:19px;margin-bottom:10px">Aggiorna massimale: ${kg(S.max)} → ${kg(v)}</button>`;
+      $('#sumUpd').addEventListener('click', () => { applyNewMax(v, rec); showSummary(rec, $('#sumTitle').textContent); });
+    }
+  }
+  show('summary');
+}
+$('#sumNotes').addEventListener('input', e => { const r = H.find(x => x.id === sumRecId); if (r) { r.notes = e.target.value; saveH(); } });
+$('#sumDone').addEventListener('click', () => show('home'));
+
+let hFilter = 'all';
+$$('.chips button').forEach(b => b.addEventListener('click', () => { hFilter = b.dataset.f; $$('.chips button').forEach(x => x.classList.toggle('on', x === b)); renderHistory(); }));
+function renderHistory() {
+  const list = H.filter(r => hFilter === 'all' || r.kind === hFilter).slice().sort((a, b) => b.date.localeCompare(a.date));
+  $('#histList').innerHTML = list.length ? list.map(r => `<div class="hitem">${recHTML(r, true)}</div>`).join('')
+    : `<div class="empty">Nessuna ${hFilter === 'test' ? 'prova del massimale' : 'seduta'} salvata.</div>`;
+}
+$('#histList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const ok = await modal('Eliminare questa voce?', '', [{ label: 'Annulla', value: false }, { label: 'Elimina', value: true, cls: 'bad' }]);
+  if (ok) { H = H.filter(r => String(r.id) !== b.dataset.del); saveH(); renderHistory(); }
+});
+
+/* ---------- TEST DEL MASSIMALE ---------- */
+let TS = null;
+function openTest() {
+  const st = loadPct(T.test.startPct);
+  TS = { hand: 'L', loads: { L: st, R: st }, attempts: [], best: { L: null, R: null }, maxBefore: S.max, week: S.week, recId: null };
+  show('test'); renderTest();
+}
+function testRec() {
+  let r = TS.recId && H.find(x => x.id === TS.recId);
+  if (!r) { r = { id: Date.now(), kind: 'test', date: new Date().toISOString(), week: TS.week, maxBefore: TS.maxBefore, attempts: [], best: { L: null, R: null }, notes: '' }; H.push(r); TS.recId = r.id; }
+  r.attempts = TS.attempts.slice(); r.best = Object.assign({}, TS.best);
+  saveH(); return r;
+}
+function renderTest() {
+  const l = TS.loads[TS.hand], d = discs(l);
+  $('#tL').classList.toggle('on', TS.hand === 'L'); $('#tR').classList.toggle('on', TS.hand === 'R');
+  $('#tVal').textContent = kg(l);
+  $('#tDisc').textContent = d != null ? `Dischi da aggiungere: ${kg(d)}` : '';
+  $('#tPct').textContent = `${Math.round(l / S.max * 100)}% del massimale attuale (${kg(S.max)})`;
+  $('#tBL').textContent = TS.best.L != null ? kg(TS.best.L) : '—';
+  $('#tBR').textContent = TS.best.R != null ? kg(TS.best.R) : '—';
+  $('#tList').innerHTML = TS.attempts.length
+    ? TS.attempts.slice().reverse().map((a, i) => `${TS.attempts.length - i}. ${HAND[a.hand]} · ${kg(a.load)} · ${a.clean ? '✅ pulito' : '❌ no'}`).join('<br>')
+    : '<span class="muted">Nessun tentativo. Prima mano: sinistra. Dopo ogni tentativo parte un recupero di 3′.</span>';
+  const both = TS.best.L != null && TS.best.R != null;
+  const rec = TS.recId && H.find(x => x.id === TS.recId);
+  const v = both ? Math.min(TS.best.L, TS.best.R) : null;
+  const showUpd = both && !(rec && rec.newMax === v);
+  $('#tUpd').classList.toggle('hidden', !showUpd);
+  if (showUpd) $("#tUpd").textContent = `Massimale → ${kg(v)}`;
+}
+$$('.thands button').forEach(b => b.addEventListener('click', () => { TS.hand = b.dataset.h; renderTest(); }));
+$$('.tadj button').forEach(b => b.addEventListener('click', () => { const h = TS.hand; TS.loads[h] = rnd(Math.max(0.5, TS.loads[h] + parseFloat(b.dataset.d))); renderTest(); }));
+$('#tVal').addEventListener('click', async () => {
+  const h = TS.hand;
+  const r = await modal('Carico del tentativo (kg)', `<input id="mInp" inputmode="decimal" value="${nf.format(TS.loads[h])}">`, [{ label: 'Annulla', value: false }, { label: 'OK', value: true, cls: 'primary', read: () => $('#mInp').value }]);
+  if (r && r.value) { const v = parseNum(r.extra); if (v > 0) { TS.loads[h] = rnd(v); renderTest(); } }
+});
+$('#tGo').addEventListener('click', () => {
+  ensureAudio();
+  const h = TS.hand, l = TS.loads[h], n = TS.attempts.length + 1;
+  const base = { hand: h, load: l, section: 'Test del massimale', setLabel: 'Tentativo', set: n, sets: n, reps: 1, rep: 1, pctLabel: `${Math.round(l / S.max * 100)}%` };
+  runSteps([Object.assign({}, base, { kind: 'prep', dur: T.prep }), Object.assign({}, base, { kind: 'up', dur: T.test.hold })],
+    { title: 'Test – tentativo ' + n, mode: 'test' }, async complete => {
+      const btns = [{ label: 'No', value: false, cls: 'bad' }, { label: 'Sì', value: true, cls: 'good' }];
+      if (!complete) btns.unshift({ label: 'Annulla tentativo', value: 'cancel' });
+      const clean = await modal('Tenuto pulito?', `<p style="font-size:20px"><b>${HAND[h]}</b> · ${kg(l)}</p>`, btns);
+      if (clean === 'cancel') { show('test'); renderTest(); return; }
+      TS.attempts.push({ hand: h, load: l, clean, time: new Date().toISOString() });
+      if (clean && (TS.best[h] == null || l > TS.best[h])) TS.best[h] = l;
+      testRec();
+      runSteps([{ kind: 'rest', dur: T.test.rest, section: 'Recupero tra i tentativi', note: 'Recupero: regola il prossimo carico' }],
+        { title: 'Test del massimale', mode: 'test-rest' }, () => { show('test'); renderTest(); });
+    });
+});
+function applyNewMax(v, rec) {
+  S.max = v; saveS();
+  if (rec) { rec.newMax = v; saveH(); }
+  toast(`Massimale aggiornato: ${kg(v)}`);
+}
+$('#tUpd').addEventListener('click', async () => {
+  const v = Math.min(TS.best.L, TS.best.R);
+  const ok = await modal('Aggiornare il massimale?', `<p>Valore più basso tra le due mani: <b>${kg(v)}</b><br>Attuale: ${kg(S.max)}</p>`, [{ label: 'No', value: false }, { label: 'Aggiorna', value: true, cls: 'good' }]);
+  if (ok) { applyNewMax(v, testRec()); renderTest(); }
+});
+async function endTest() {
+  if (!TS.attempts.length) { TS = null; show('home'); return; }
+  const rec = testRec(); TS = null;
+  showSummary(rec, 'Test completato');
+}
+$('#tEnd').addEventListener('click', endTest);
+$('#tExit').addEventListener('click', async () => {
+  if (TS && TS.attempts.length) return endTest();
+  const ok = await modal('Uscire dal test?', '', [{ label: 'Resta', value: false }, { label: 'Esci', value: true, cls: 'bad' }]);
+  if (ok) { TS = null; show('home'); }
+});
+
+/* ---------- IMPOSTAZIONI ---------- */
+function renderSettings() {
+  $('#setMax').value = nf.format(S.max);
+  $('#setBlock').value = nf.format(S.blockWeight);
+  $('#setWeek').innerHTML = PLAN.map(p => `<option value="${p.week}"${p.week === S.week ? ' selected' : ''}>Settimana ${p.week} – ${p.phase || ''}</option>`).join('');
+  $('#setWarm').checked = !!S.warmup; $('#setSound').checked = !!S.sound; $('#setVib').checked = !!S.vibration;
+}
+function numSetting(id, key, min) {
+  const v = parseNum($('#' + id).value);
+  if (isFinite(v) && v >= min) { S[key] = v; sanitize(); saveS(); }
+  renderSettings();
+}
+$('#setMax').addEventListener('change', () => numSetting('setMax', 'max', 1));
+$('#setBlock').addEventListener('change', () => numSetting('setBlock', 'blockWeight', 0));
+$$('[data-adj]').forEach(b => b.addEventListener('click', () => {
+  const [id, d] = b.dataset.adj.split(':'); const key = id === 'setMax' ? 'max' : 'blockWeight';
+  S[key] = rnd((+S[key] || 0) + parseFloat(d)); sanitize(); saveS(); renderSettings();
+}));
+$('#setWeek').addEventListener('change', e => { S.week = +e.target.value; sanitize(); saveS(); });
+$('#setWarm').addEventListener('change', e => { S.warmup = e.target.checked; saveS(); });
+$('#setSound').addEventListener('change', e => { S.sound = e.target.checked; saveS(); });
+$('#setVib').addEventListener('change', e => { S.vibration = e.target.checked; saveS(); });
+$('#testSound').addEventListener('click', () => { ensureAudio(); SND.tick(); setTimeout(SND.up, 400); setTimeout(SND.rest, 1100); });
+$('#exportBtn').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify({ settings: S, history: H }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `block20-storico-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('#clearBtn').addEventListener('click', async () => {
+  const ok = await modal('Cancellare tutto lo storico?', 'Operazione irreversibile.', [{ label: 'Annulla', value: false }, { label: 'Cancella', value: true, cls: 'bad' }]);
+  if (ok) { H = []; saveH(); toast('Storico cancellato'); }
+});
+
+/* ---------- avvio ---------- */
+renderHome();
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+window.__block20 = { R, S: () => S, H: () => H, buildSteps, PLAN, T };
+</script>
+</body>
+</html>
