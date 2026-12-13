@@ -263,7 +263,7 @@ nav.tabs button.on{color:var(--text);background:var(--card2)}
   <div class="btnrow" style="margin-top:10px"><button id="testSound">🔊 Prova suono</button></div>
   <div class="section-title">Dati</div>
   <div class="btnrow"><button id="exportBtn">Esporta storico (JSON)</button><button id="clearBtn" class="ghost">Cancella storico</button></div>
-  <p class="muted" style="font-size:13px;margin-top:18px">Tutti i carichi = massimale × percentuale, arrotondati a 0,5 kg. Dati salvati solo su questo dispositivo.</p>
+  <p class="muted" style="font-size:13px;margin-top:18px">Tutti i carichi = massimale × percentuale, arrotondati a 0,5 kg. Dati salvati solo su questo dispositivo.<br>Versione <span id="appVer"></span></p>
 </section>
 
 <nav class="tabs" id="tabs">
@@ -1192,9 +1192,24 @@ $('#clearBtn').addEventListener('click', async () => {
 });
 
 /* ---------- avvio ---------- */
+const APP_VERSION = '5 · 13/12/2026';
+$('#appVer').textContent = APP_VERSION;
 renderHome();
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      // controlla se c'è una versione nuova ogni volta che l'app torna in primo piano
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // quando la nuova versione prende il controllo, ricarica (ma mai durante una seduta o un test)
+    let reloaded = false;
+    const reloadWhenIdle = () => {
+      if (reloaded) return;
+      if (current === 'run' || current === 'test') { setTimeout(reloadWhenIdle, 5000); return; }
+      reloaded = true; location.reload();
+    };
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', reloadWhenIdle);
+  });
 }
 window.__block20 = { R, SND, S: () => S, H: () => H, buildSteps, PLAN, T };
 </script>
