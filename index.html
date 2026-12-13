@@ -88,7 +88,8 @@ nav.tabs button.on{color:var(--text);background:var(--card2)}
 
 /* storico */
 .chips{display:flex;gap:8px;margin-bottom:12px}
-.chips button{min-height:46px;flex:1;background:var(--card)}
+.chips button{min-height:46px;flex:1;min-width:0;padding:0 6px;background:var(--card)}
+@media (max-width:360px){.chips button{font-size:14px}nav.tabs button{font-size:12.5px;padding:0 4px}}
 .chips button.on{background:var(--accent);color:#111}
 .hitem{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px;position:relative}
 .hitem .hdate{font-size:13px;color:var(--muted);font-weight:700;text-transform:capitalize}
@@ -98,6 +99,20 @@ nav.tabs button.on{color:var(--text);background:var(--card2)}
 .hitem .del{position:absolute;right:8px;top:8px;min-height:40px;width:40px;padding:0;background:transparent;color:var(--muted);font-size:20px}
 .badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--card2);margin-left:6px;vertical-align:middle}
 .badge.ok{background:#14532d;color:#bbf7d0}.badge.ko{background:#7f1d1d;color:#fecaca}.badge.test{background:#4c1d95;color:#ddd6fe}
+.chart{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+.chart h3{font-size:18px}
+.chart .head{font-size:15px;color:#d5d9e1;margin:4px 0 8px;line-height:1.4}
+.chart .head b{font-size:22px;color:var(--text)}
+.chart .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#d5d9e1;margin-bottom:4px}
+.chart .legend span{display:inline-flex;align-items:center;gap:6px}
+.chart .readout{min-height:2.6em;font-size:14px;color:var(--text);background:#0b0d11;border-radius:10px;padding:6px 10px;margin-top:6px;line-height:1.35}
+.chart svg{display:block;width:100%;touch-action:pan-y}
+.chart svg text{font:12px system-ui,sans-serif;fill:var(--muted)}
+.chart details{margin-top:8px;font-size:14px;color:var(--muted)}
+.chart summary{cursor:pointer;padding:6px 0}
+.chart table{width:100%;border-collapse:collapse;font-size:14px;color:#d5d9e1}
+.chart td,.chart th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+.chart td:first-child,.chart th:first-child{text-align:left}
 .empty{text-align:center;color:var(--muted);padding:40px 10px}
 
 /* impostazioni */
@@ -213,7 +228,7 @@ nav.tabs button.on{color:var(--text);background:var(--card2)}
 <!-- ================= STORICO ================= -->
 <section id="history" class="screen page">
   <h2>Storico</h2>
-  <div class="chips"><button data-f="all" class="on">Tutto</button><button data-f="session">Sedute</button><button data-f="test">Test</button></div>
+  <div class="chips"><button data-f="all" class="on">Tutto</button><button data-f="session">Sedute</button><button data-f="test">Test</button><button data-f="chart">Grafici</button></div>
   <div id="histList"></div>
 </section>
 
@@ -888,10 +903,109 @@ $('#sumDone').addEventListener('click', () => show('home'));
 let hFilter = 'all';
 $$('.chips button').forEach(b => b.addEventListener('click', () => { hFilter = b.dataset.f; $$('.chips button').forEach(x => x.classList.toggle('on', x === b)); renderHistory(); }));
 function renderHistory() {
+  if (hFilter === 'chart') return renderCharts();
   const list = H.filter(r => hFilter === 'all' || r.kind === hFilter).slice().sort((a, b) => b.date.localeCompare(a.date));
   $('#histList').innerHTML = list.length ? list.map(r => `<div class="hitem">${recHTML(r, true)}</div>`).join('')
     : `<div class="empty">Nessuna ${hFilter === 'test' ? 'prova del massimale' : 'seduta'} salvata.</div>`;
 }
+
+/* ---------- GRAFICI DEI PROGRESSI ---------- */
+const SER = { L: { name: 'SX', color: '#f26a2e', shape: 'circle' }, R: { name: 'DX', color: '#3b9fe0', shape: 'square' } };
+const dShort = iso => new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
+const charts = {};
+function legendHTML(extra) {
+  return `<div class="legend">${['L', 'R'].map(h => `<span><svg width="14" height="14" viewBox="0 0 14 14">${markSVG(7, 7, h)}</svg>${SER[h].name}</span>`).join('')}${extra || ''}</div>`;
+}
+function markSVG(x, y, h, big, hollow) {
+  const r = big ? 6 : 4.5, c = SER[h].color, st = hollow ? `fill="#1a1d24" stroke="${c}" stroke-width="2"` : `fill="${c}" stroke="#1a1d24" stroke-width="2"`;
+  return SER[h].shape === 'circle'
+    ? `<circle cx="${x}" cy="${y}" r="${r}" ${st}/>`
+    : `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="1.5" ${st}/>`;
+}
+// pts: [{label, L, R, info}] ; ref: {y, label} facoltativo
+function drawChart(id) {
+  const c = charts[id], box = document.getElementById(id); if (!c || !box) return;
+  const svg = box.querySelector('svg[role]'), W = Math.max(260, svg.clientWidth || box.clientWidth - 28), Hh = 190;
+  const pad = { l: 40, r: 34, t: 12, b: 28 }, pts = c.pts;
+  const vals = pts.flatMap(p => [p.L, p.R]).filter(v => v != null).concat(c.ref ? [c.ref.y] : []);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = Math.max(hi - lo, c.minSpan || 2); lo = Math.max(0, lo - span * 0.15); hi = hi + span * 0.15;
+  const step = niceStep((hi - lo) / 4); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const x = i => pts.length === 1 ? (pad.l + W - pad.r) / 2 : pad.l + i * (W - pad.l - pad.r) / (pts.length - 1);
+  const y = v => pad.t + (hi - v) * (Hh - pad.t - pad.b) / (hi - lo);
+  let g = '';
+  for (let v = lo; v <= hi + 1e-9; v += step) g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2f3b" stroke-width="1"/><text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end">${nf.format(v)}</text>`;
+  const every = Math.ceil(pts.length / Math.max(1, Math.floor((W - pad.l - pad.r) / 48)));
+  pts.forEach((p, i) => { if (i % every === 0 || i === pts.length - 1) g += `<text x="${x(i)}" y="${Hh - 8}" text-anchor="middle">${p.label}</text>`; });
+  if (c.ref) g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(c.ref.y)}" y2="${y(c.ref.y)}" stroke="#a3abb9" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  if (c.sel != null) g += `<line x1="${x(c.sel)}" x2="${x(c.sel)}" y1="${pad.t}" y2="${Hh - pad.b}" stroke="#f4f5f7" stroke-width="1" opacity=".5"/>`;
+  for (const h of ['L', 'R']) {
+    const seg = pts.map((p, i) => p[h] == null ? null : [x(i), y(p[h])]);
+    let d = '', pen = false;
+    seg.forEach(q => { if (!q) { pen = false; return; } d += (pen ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); pen = true; });
+    g += `<path d="${d}" fill="none" stroke="${SER[h].color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    seg.forEach((q, i) => { if (q) g += markSVG(q[0], q[1], h, i === c.sel, pts[i].partial); });
+    const li = seg.map((q, i) => q ? i : -1).filter(i => i >= 0).pop();
+    if (li != null && li >= 0) {
+      const other = h === 'L' ? 'R' : 'L', ov = pts[li][other];
+      let ly = seg[li][1] + 4; if (ov != null && Math.abs(y(ov) - seg[li][1]) < 14) ly += (pts[li][h] > ov || (pts[li][h] === ov && h === 'L') ? -7 : 7);
+      g += `<text x="${seg[li][0] + 9}" y="${ly}" style="fill:#f4f5f7;font-weight:700">${SER[h].name}</text>`;
+    }
+  }
+  svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`); svg.setAttribute('height', Hh);
+  svg.innerHTML = g;
+  const sel = c.sel != null ? c.sel : pts.length - 1, p = pts[sel];
+  box.querySelector('.readout').innerHTML = p.info;
+  svg.onclick = svg.onpointermove = ev => {
+    if (ev.type === 'pointermove' && ev.pointerType !== 'mouse') return;
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+    let best = 0; pts.forEach((_, i) => { if (Math.abs(x(i) - px) < Math.abs(x(best) - px)) best = i; });
+    if (best !== c.sel) { c.sel = best; drawChart(id); }
+  };
+}
+function niceStep(raw) { const e = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; }
+function tableHTML(cols, rows) {
+  return `<details><summary>Mostra i dati in tabella</summary><table><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</table></details>`;
+}
+function renderCharts() {
+  const byDate = (a, b) => a.date.localeCompare(b.date);
+  const tests = H.filter(r => r.kind === 'test' && r.best && (r.best.L != null || r.best.R != null)).sort(byDate);
+  const reps = H.filter(r => r.kind === 'session' && r.type === 'repeaters' && r.reps).sort(byDate);
+  const sum = a => a.some(v => v != null) ? a.reduce((s, v) => s + (v || 0), 0) : null;
+  const kgv = v => v == null ? '—' : kg(v);
+  let html = '';
+  // massimale
+  if (tests.length) {
+    const first = tests[0], last = tests[tests.length - 1];
+    const minOf = r => [r.best.L, r.best.R].filter(v => v != null);
+    const d = minOf(last).length && minOf(first).length ? Math.min(...minOf(last)) - Math.min(...minOf(first)) : null;
+    html += `<div class="chart" id="chMax"><h3>Test del massimale</h3>
+      <div class="head">Massimale attuale <b>${kg(S.max)}</b>${tests.length > 1 && d != null ? ` · mano più debole ${d >= 0 ? '+' : ''}${nf.format(d)} kg dal primo test` : ''}</div>
+      ${legendHTML('<span><svg width="20" height="14"><line x1="0" x2="20" y1="7" y2="7" stroke="#a3abb9" stroke-width="1.5" stroke-dasharray="5 4"/></svg>massimale</span>')}<svg role="img" aria-label="Miglior carico tenuto per mano a ogni test"></svg><div class="readout"></div>
+      ${tableHTML(['Data', 'SX', 'DX', 'Massimale'], tests.slice().reverse().map(r => [dShort(r.date), kgv(r.best.L), kgv(r.best.R), r.newMax != null ? kg(r.newMax) : kg(r.maxBefore)]))}</div>`;
+    charts.chMax = { sel: null, ref: { y: S.max, label: 'massimale ' + nf.format(S.max) }, minSpan: 4,
+      pts: tests.map(r => ({ label: dShort(r.date), L: r.best.L, R: r.best.R,
+        info: `<b>${dShort(r.date)}</b>${r.week ? ' · sett. ' + r.week : ''} — SX <b>${kgv(r.best.L)}</b> · DX <b>${kgv(r.best.R)}</b>${r.newMax != null ? `<br>massimale aggiornato a ${kg(r.newMax)}` : ''}` })) };
+  } else html += `<div class="chart"><h3>Test del massimale</h3><div class="empty">Ancora nessun test salvato. Il primo è nella settimana 2.</div></div>`;
+  // repeaters
+  if (reps.length) {
+    const partial = r => r.reps.L.concat(r.reps.R).some(v => v == null);
+    const last = reps[reps.length - 1], sl = sum(last.reps.L), sr = sum(last.reps.R);
+    const asym = sl && sr ? Math.round(Math.abs(sl - sr) / Math.max(sl, sr) * 100) : null;
+    html += `<div class="chart" id="chRep"><h3>Repeaters 10/6 – ripetizioni totali</h3>
+      <div class="head">Ultima seduta: SX <b>${sl ?? '—'}</b> · DX <b>${sr ?? '—'}</b> rip${asym != null ? ` · differenza tra le mani ${asym}%` : ''}</div>
+      ${legendHTML(reps.some(partial) ? '<span><svg width="14" height="14"><circle cx="7" cy="7" r="4.5" fill="none" stroke="#a3abb9" stroke-width="2"/></svg>serie mancanti</span>' : '')}<svg role="img" aria-label="Ripetizioni totali dei repeaters per mano a ogni seduta"></svg><div class="readout"></div>
+      ${tableHTML(['Data', 'SX (serie)', 'DX (serie)', 'Carico'], reps.slice().reverse().map(r => [dShort(r.date), `${sum(r.reps.L) ?? '—'} (${r.reps.L.map(v => v ?? '–').join('·')})`, `${sum(r.reps.R) ?? '—'} (${r.reps.R.map(v => v ?? '–').join('·')})`, kg(r.load)]))}</div>`;
+    charts.chRep = { sel: null, minSpan: 6,
+      pts: reps.map(r => ({ label: dShort(r.date), L: sum(r.reps.L), R: sum(r.reps.R), partial: partial(r),
+        info: `<b>${dShort(r.date)}</b>${r.week ? ' · sett. ' + r.week : ''} · ${kg(r.load)}<br>SX <b>${sum(r.reps.L) ?? '—'}</b> (${r.reps.L.map(v => v ?? '–').join(' · ')}) · DX <b>${sum(r.reps.R) ?? '—'}</b> (${r.reps.R.map(v => v ?? '–').join(' · ')})${partial(r) ? '<br>seduta interrotta: serie mancanti' : ''}` })) };
+  } else html += `<div class="chart"><h3>Repeaters 10/6</h3><div class="empty">Ancora nessuna seduta di repeaters. Iniziano nella settimana 8.</div></div>`;
+  $('#histList').innerHTML = html;
+  ['chMax', 'chRep'].forEach(drawChart);
+}
+const chartRO = new ResizeObserver(() => { if (current === 'history' && hFilter === 'chart') ['chMax', 'chRep'].forEach(drawChart); });
+chartRO.observe(document.body);
+
 $('#histList').addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
   const ok = await modal('Eliminare questa voce?', '', [{ label: 'Annulla', value: false }, { label: 'Elimina', value: true, cls: 'bad' }]);
